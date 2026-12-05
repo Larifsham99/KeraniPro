@@ -4,6 +4,13 @@
  * Ukuran dalam `pt` supaya sepadan dengan PDF (lib/render-pdf.js).
  */
 import { esc, parseInline, lines } from './format.js';
+import { MARGIN, CONTENT_W, geometriKepala, geometriTtd } from './susun-atur.js';
+
+/** Imej bersaiz tepat (pt) dengan anjakan relatif x/y — sepadan dengan relativePosition pdfmake. */
+function imgTag(url, w, h, { x = 0, y = 0, style = '', cls = '', alt = '' } = {}) {
+  const off = x || y ? `position:relative;left:${x}pt;top:${y}pt;` : '';
+  return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="${esc(alt)}" style="width:${w}pt;height:${h}pt;${off}${style}">`;
+}
 
 function inline(text) {
   return parseInline(text).map((s) => {
@@ -16,36 +23,51 @@ function lineText(l) {
   return typeof l === 'string' ? inline(l) : (l.bold ? `<strong>${esc(l.text)}</strong>` : esc(l.text));
 }
 
+/** Kepala surat (perlu `sediakanImej(lh)` dipanggil dahulu supaya ukuran imej diketahui). */
 export function renderLetterheadHtml(lh) {
-  const info = [lh.noPendaftaran ? `(${lh.noPendaftaran})` : ''].filter(Boolean);
+  const g = geometriKepala(lh);
+  let html = '';
+  if (g.banner) {
+    const b = g.banner;
+    if (b.penuh) {
+      html += imgTag(b.url, b.w, b.h, { cls: 'sr-doc__banner--penuh', alt: 'Kepala surat',
+        style: `position:absolute;left:${b.left + b.x - MARGIN[0]}pt;top:${b.y - MARGIN[1]}pt;` });
+      if (b.ruang) html += `<div style="height:${b.ruang}pt"></div>`;
+    } else {
+      html += `<div class="sr-doc__banner">${imgTag(b.url, b.w, b.h, { x: b.x, y: b.y, alt: 'Kepala surat', style: `margin-left:${b.left}pt;` })}</div>`;
+    }
+  }
+  if (!g.teks) return html;
   const alamat = lines(lh.alamat).join(', ');
   const hubungi = [lh.telefon && `Tel: ${lh.telefon}`, lh.emel && `E-mel: ${lh.emel}`, lh.laman].filter(Boolean).join('  |  ');
-  if (!lh.namaSyarikat && !lh.logo && !alamat) return '';
-  return `<header class="sr-doc__lh">
-    ${lh.logo ? `<img class="sr-doc__logo" src="${esc(lh.logo)}" alt="">` : ''}
-    <div class="sr-doc__lh-text">
-      ${lh.namaSyarikat ? `<div class="sr-doc__org">${esc(lh.namaSyarikat)} ${info.length ? `<span class="sr-doc__reg">${esc(info.join(' '))}</span>` : ''}</div>` : ''}
+  const L = g.logo;
+  const jajar = L ? L.jajar : 'kiri';
+  const text = `<div class="sr-doc__lh-text"${L && jajar !== 'tengah' ? ' style="padding-top:6pt"' : ''}>
+      ${lh.namaSyarikat ? `<div class="sr-doc__org">${esc(lh.namaSyarikat)} ${lh.noPendaftaran ? `<span class="sr-doc__reg">(${esc(lh.noPendaftaran)})</span>` : ''}</div>` : ''}
       ${alamat ? `<div>${esc(alamat)}</div>` : ''}
       ${hubungi ? `<div>${esc(hubungi)}</div>` : ''}
-    </div>
-  </header>`;
+    </div>`;
+  const logo = L ? imgTag(L.url, L.w, L.h, { x: L.x, y: L.y, cls: 'sr-doc__logo', alt: 'Logo',
+    style: jajar === 'tengah' ? `margin:0 0 4pt ${(CONTENT_W - L.w) / 2}pt;display:block;` : '' }) : '';
+  return html + `<header class="sr-doc__lh sr-doc__lh--${jajar}">${jajar === 'kanan' ? text + logo : logo + text}</header>`;
 }
 
-function signHtml(b) {
+function signHtml(b, lh) {
+  const g = geometriTtd(lh, b.image, b.cop);
   return `<div class="sr-doc__sign">
     ${b.closing.map((c) => `<p>${inline(c)}</p>`).join('')}
     ${b.label ? `<p>${inline(b.label)}</p>` : ''}
-    <div class="sr-doc__sign-img">
-      ${b.image ? `<img src="${esc(b.image)}" alt="Tandatangan">` : ''}
-      ${b.cop ? `<img class="sr-doc__cop" src="${esc(b.cop)}" alt="Cop">` : ''}
-    </div>
+    ${g.sig || g.cop ? `<div class="sr-doc__sign-img">
+      ${g.sig ? imgTag(g.sig.url, g.sig.w, g.sig.h, { x: g.sig.x, y: g.sig.y, alt: 'Tandatangan' }) : ''}
+      ${g.cop ? imgTag(g.cop.url, g.cop.w, g.cop.h, { x: g.cop.x, y: g.cop.y, alt: 'Cop', style: `margin-left:${g.cop.gap}pt;` }) : ''}
+    </div>` : '<div style="height:40pt"></div>'}
     ${b.nama ? `<p><strong>(${esc(b.nama.toLocaleUpperCase('ms-MY'))})</strong></p>` : '<p>...................................</p>'}
     ${lines(b.jawatan).map((j) => `<p>${esc(j)}</p>`).join('')}
     ${b.organisasi ? `<p>${esc(b.organisasi)}</p>` : ''}
   </div>`;
 }
 
-function blockHtml(b) {
+function blockHtml(b, lh) {
   switch (b.t) {
     case 'meta':
       return `<table class="sr-doc__meta">${b.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>:</td><td>${inline(v)}</td></tr>`).join('')}</table>`;
@@ -77,13 +99,13 @@ function blockHtml(b) {
       return `<table class="sr-doc__table"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
         <tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     case 'sign':
-      return signHtml(b);
+      return signHtml(b, lh);
     case 'signRow':
-      return `<div class="sr-doc__sign-row">${b.items.map(signHtml).join('')}</div>`;
+      return `<div class="sr-doc__sign-row">${b.items.map((it) => signHtml(it, lh)).join('')}</div>`;
     case 'cut':
       return `<div class="sr-doc__cut"><span>${esc(b.text || '')}</span></div>`;
     case 'group':
-      return `<div class="sr-doc__group">${b.blocks.filter(Boolean).map(blockHtml).join('')}</div>`;
+      return `<div class="sr-doc__group">${b.blocks.filter(Boolean).map((x) => blockHtml(x, lh)).join('')}</div>`;
     case 'spacer':
       return `<div style="height:${b.h || 6}pt"></div>`;
     case 'pagebreak':
@@ -93,7 +115,7 @@ function blockHtml(b) {
   }
 }
 
-/** Pulangkan HTML penuh satu halaman surat. */
+/** Pulangkan HTML penuh satu halaman surat. Panggil `await sediakanImej(lh)` (susun-atur.js) dahulu. */
 export function renderHtml(blocks, lh) {
-  return `<article class="sr-doc">${renderLetterheadHtml(lh)}${blocks.filter(Boolean).map(blockHtml).join('')}</article>`;
+  return `<article class="sr-doc">${renderLetterheadHtml(lh)}${blocks.filter(Boolean).map((b) => blockHtml(b, lh)).join('')}</article>`;
 }

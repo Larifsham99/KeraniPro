@@ -7,11 +7,9 @@
  * pdfmake dimuat secara malas (lazy) dari vendor/pdfmake.min.js — berfungsi offline.
  */
 import { parseInline, lines } from './format.js';
+import { MARGIN, CONTENT_W, geometriKepala, geometriTtd, sediakanImej } from './susun-atur.js';
 
 const BASE = new URL('../vendor/', import.meta.url).href;
-const PAGE_W = 595.28;               // A4 (pt)
-const MARGIN = [57, 40, 57, 50];     // ~2 cm kiri/kanan
-const CONTENT_W = PAGE_W - MARGIN[0] - MARGIN[2];
 
 export const FONTS = {
   Arimo: {
@@ -61,10 +59,12 @@ async function normaliseImage(dataUrl) {
   }
 }
 
-function imgNode(norm, fit, extra = {}) {
+/** Nod imej dengan saiz tepat (dikira dalam susun-atur.js). */
+function imgNode(norm, w, h, extra = {}) {
   if (!norm) return null;
-  return norm.svg ? { svg: norm.svg, fit, ...extra } : { image: norm.image, fit, ...extra };
+  return norm.svg ? { svg: norm.svg, width: w, height: h, ...extra } : { image: norm.image, width: w, height: h, ...extra };
 }
+const rel = (x, y) => (x || y ? { relativePosition: { x, y } } : {});
 
 /* --------------------------------------------------------------- teks */
 
@@ -88,10 +88,24 @@ const TABLE_LAYOUT = {
 
 /* --------------------------------------------------------------- blok */
 
-function letterhead(lh, logo) {
+/** Kepala surat: gambar kepala (banner) + teks/logo. Pulangkan { content, background }. */
+function letterhead(lh, imgs) {
+  const g = geometriKepala(lh);
+  const content = [];
+  let background = null;
+  if (g.banner) {
+    const b = g.banner; const n = imgs.get(b.url);
+    if (n && b.penuh) {
+      background = imgNode(n, b.w, b.h, { absolutePosition: { x: b.left + b.x, y: b.y } });
+      if (b.ruang) content.push({ text: '', margin: [0, b.ruang, 0, 0] });
+    } else if (n) {
+      content.push(imgNode(n, b.w, b.h, { margin: [b.left, 0, 0, 8], ...rel(b.x, b.y) }));
+    }
+  }
+  if (!g.teks) return { content, background };
+
   const alamat = lines(lh.alamat).join(', ');
   const hubungi = [lh.telefon && `Tel: ${lh.telefon}`, lh.emel && `E-mel: ${lh.emel}`, lh.laman].filter(Boolean).join('  |  ');
-  if (!lh.namaSyarikat && !logo && !alamat) return [];
   const text = [];
   if (lh.namaSyarikat) {
     text.push({ text: [{ text: lh.namaSyarikat, bold: true, fontSize: 14 },
@@ -99,23 +113,35 @@ function letterhead(lh, logo) {
   }
   if (alamat) text.push({ text: alamat, fontSize: 8.5 });
   if (hubungi) text.push({ text: hubungi, fontSize: 8.5 });
-  const cols = [];
-  if (logo) cols.push({ width: 62, ...imgNode(logo, [62, 62]) });
-  cols.push({ width: '*', stack: text, margin: [logo ? 10 : 0, logo ? 6 : 0, 0, 0], lineHeight: 1.15 });
-  return [
-    { columns: cols, columnGap: 0 },
-    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1.2 }], margin: [0, 6, 0, 12] }
-  ];
+  const L = g.logo; const logoNode = L && imgNode(imgs.get(L.url), L.w, L.h, rel(L.x, L.y));
+  if (logoNode && L.jajar === 'tengah') {
+    content.push({ ...logoNode, margin: [(CONTENT_W - L.w) / 2, 0, 0, 4] });
+    content.push({ stack: text, alignment: 'center', lineHeight: 1.15 });
+  } else if (logoNode && L.jajar === 'kanan') {
+    content.push({ columns: [
+      { width: '*', stack: text, alignment: 'right', margin: [0, 6, 10, 0], lineHeight: 1.15 },
+      { width: L.w, ...logoNode }
+    ], columnGap: 0 });
+  } else if (logoNode) {
+    content.push({ columns: [
+      { width: L.w, ...logoNode },
+      { width: '*', stack: text, margin: [10, 6, 0, 0], lineHeight: 1.15 }
+    ], columnGap: 0 });
+  } else {
+    content.push({ stack: text, lineHeight: 1.15 });
+  }
+  content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1.2 }], margin: [0, 6, 0, 12] });
+  return { content, background };
 }
 
-function signNode(b, imgs) {
+function signNode(b, imgs, lh) {
   const stack = [];
   for (const c of b.closing) stack.push({ text: inl(c), margin: [0, 0, 0, 8] });
   if (b.label) stack.push({ text: inl(b.label) });
-  const sig = imgs.get(b.image); const cop = imgs.get(b.cop);
+  const g = geometriTtd(lh, imgs.get(b.image) && b.image, imgs.get(b.cop) && b.cop);
   const visual = [];
-  if (sig) visual.push({ width: 'auto', ...imgNode(sig, [140, 52]) });
-  if (cop) visual.push({ width: 'auto', ...imgNode(cop, [80, 80]), margin: [sig ? 8 : 0, -14, 0, 0] });
+  if (g.sig) visual.push({ width: g.sig.w, ...imgNode(imgs.get(g.sig.url), g.sig.w, g.sig.h, rel(g.sig.x, g.sig.y)) });
+  if (g.cop) visual.push({ width: g.cop.w + g.cop.gap, stack: [imgNode(imgs.get(g.cop.url), g.cop.w, g.cop.h, rel(g.cop.x, g.cop.y))], margin: [g.cop.gap, 0, 0, 0] });
   if (visual.length) stack.push({ columns: visual, columnGap: 0, margin: [0, 4, 0, 2] });
   else stack.push({ text: '', margin: [0, 40, 0, 0] });
   stack.push(b.nama ? { text: `(${b.nama.toLocaleUpperCase('ms-MY')})`, bold: true } : { text: '...................................' });
@@ -124,7 +150,7 @@ function signNode(b, imgs) {
   return { stack, unbreakable: true, margin: [0, 0, 0, 10] };
 }
 
-function blockNode(b, imgs) {
+function blockNode(b, imgs, lh) {
   switch (b.t) {
     case 'meta':
       return { columns: [{ width: '*', text: '' }, { width: 'auto', table: { body: b.rows.map(([k, v]) => [k, ':', inl(v)]) }, layout: KV_LAYOUT }], margin: [0, 0, 0, 6] };
@@ -156,16 +182,16 @@ function blockNode(b, imgs) {
       };
     }
     case 'sign':
-      return signNode(b, imgs);
+      return signNode(b, imgs, lh);
     case 'signRow':
-      return { columns: b.items.map((it) => ({ width: '*', ...signNode(it, imgs) })), columnGap: 20, unbreakable: true };
+      return { columns: b.items.map((it) => ({ width: '*', ...signNode(it, imgs, lh) })), columnGap: 20, unbreakable: true };
     case 'cut':
       return { stack: [
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.7, dash: { length: 4, space: 3 } }] },
         { text: b.text || '', fontSize: 7.5, italics: true, alignment: 'center', color: '#666', margin: [0, 2, 0, 0] }
       ], margin: [0, 18, 0, 10] };
     case 'group':
-      return { stack: b.blocks.filter(Boolean).map((x) => blockNode(x, imgs)).filter(Boolean), unbreakable: true };
+      return { stack: b.blocks.filter(Boolean).map((x) => blockNode(x, imgs, lh)).filter(Boolean), unbreakable: true };
     case 'spacer':
       return { text: '', margin: [0, b.h || 6, 0, 0] };
     case 'pagebreak':
@@ -177,7 +203,7 @@ function blockNode(b, imgs) {
 
 /** Kumpul semua imej yang digunakan dan normalkan (async). */
 async function prepareImages(blocks, lh) {
-  const urls = new Set([lh.logo]);
+  const urls = new Set([lh.logo, lh.gambarKepala]);
   const visit = (b) => {
     if (b?.t === 'sign') { urls.add(b.image); urls.add(b.cop); }
     if (b?.t === 'signRow') b.items.forEach(visit);
@@ -191,16 +217,18 @@ async function prepareImages(blocks, lh) {
 
 /** Bina definisi dokumen pdfmake. */
 export async function buildDocDefinition(blocks, lh, { title = 'Surat' } = {}) {
-  const imgs = await prepareImages(blocks, lh);
+  const [imgs] = await Promise.all([prepareImages(blocks, lh), sediakanImej(lh)]);
+  const kepala = letterhead(lh, imgs);
   return {
     pageSize: 'A4',
     pageMargins: MARGIN,
     info: { title, creator: 'KeraniPro', producer: 'KeraniPro (pdfmake)' },
     defaultStyle: { font: 'Arimo', fontSize: 11, lineHeight: 1.2 },
     content: [
-      ...letterhead(lh, imgs.get(lh.logo)),
-      ...blocks.filter(Boolean).map((b) => blockNode(b, imgs)).filter(Boolean)
+      ...kepala.content,
+      ...blocks.filter(Boolean).map((b) => blockNode(b, imgs, lh)).filter(Boolean)
     ],
+    background: kepala.background ? (page) => (page === 1 ? kepala.background : null) : undefined,
     footer: (page, count) => (count > 1 ? { text: `${page} / ${count}`, alignment: 'center', fontSize: 8, color: '#666', margin: [0, 20, 0, 0] } : null)
   };
 }

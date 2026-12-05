@@ -3,7 +3,7 @@
  * Aset kepala surat yang digunakan semula oleh semua modul (surat, invois, sijil, dll).
  * Disimpan dalam store `letterhead` (IndexedDB) melalui shared/storage.js.
  *
- * Imej (logo, cop, tandatangan) disimpan sebagai data URL base64, cth "data:image/png;base64,...".
+ * Imej (gambarKepala, logo, cop, tandatangan) disimpan sebagai data URL base64, cth "data:image/png;base64,...".
  *
  * Penggunaan:
  *   import { getLetterhead, saveLetterhead, setImage, fileToBase64 } from '../../shared/letterhead.js';
@@ -17,7 +17,7 @@ const STORE = 'letterhead';
 const DEFAULT_ID = 'default';
 
 /** Jenis imej yang dibenarkan. */
-export const IMAGE_FIELDS = ['logo', 'cop', 'tandatangan'];
+export const IMAGE_FIELDS = ['gambarKepala', 'logo', 'cop', 'tandatangan'];
 
 /** Struktur lalai kepala surat. */
 export const EMPTY_LETTERHEAD = Object.freeze({
@@ -30,9 +30,11 @@ export const EMPTY_LETTERHEAD = Object.freeze({
   laman: '',
   namaPenandatangan: '',
   jawatanPenandatangan: '',
+  gambarKepala: null, // data URL base64 — gambar kepala surat penuh (banner), pilihan
   logo: null,        // data URL base64
   cop: null,         // data URL base64
-  tandatangan: null  // data URL base64
+  tandatangan: null, // data URL base64
+  susunAtur: null    // kedudukan/saiz/papar imej — rujuk tools/surat-rasmi/lib/susun-atur.js (null = lalai)
 });
 
 /** Ambil kepala surat (sentiasa pulangkan objek lengkap, walaupun belum disimpan). */
@@ -63,7 +65,7 @@ function assertImageField(field) {
   }
 }
 
-/** Ambil imej (data URL base64) — 'logo' | 'cop' | 'tandatangan'. */
+/** Ambil imej (data URL base64) — 'gambarKepala' | 'logo' | 'cop' | 'tandatangan'. */
 export async function getImage(field, id = DEFAULT_ID) {
   assertImageField(field);
   return (await getLetterhead(id))[field];
@@ -90,6 +92,8 @@ export const getCop = (id) => getImage('cop', id);
 export const setCop = (d, id) => setImage('cop', d, id);
 export const getTandatangan = (id) => getImage('tandatangan', id);
 export const setTandatangan = (d, id) => setImage('tandatangan', d, id);
+export const getGambarKepala = (id) => getImage('gambarKepala', id);
+export const setGambarKepala = (d, id) => setImage('gambarKepala', d, id);
 
 /** Tukar File/Blob (cth dari <input type="file">) kepada data URL base64. */
 export function fileToBase64(file) {

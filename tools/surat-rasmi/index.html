@@ -75,16 +75,27 @@
     <!-- Tetapan kepala surat (guna shared/letterhead.js) -->
     <section class="sr-view" data-view="kepala-surat" hidden>
       <h2>Kepala Surat</h2>
-      <p class="kp-main__intro">Maklumat ini dicetak di bahagian atas setiap surat dan dikongsi dengan modul lain (invois, sijil).</p>
-      <form id="sr-lh-form" class="sr-form sr-form--lh">
-        <fieldset class="sr-fieldset"><legend>Maklumat organisasi</legend><div id="sr-lh-fields"></div>
-          <button type="submit" class="kp-btn">Simpan kepala surat</button>
-        </fieldset>
-      </form>
-      <fieldset class="sr-fieldset"><legend>Imej</legend>
-        <div class="sr-img-grid" id="sr-lh-images"></div>
-        <small class="sr-field__help">Guna PNG berlatar telus untuk tandatangan &amp; cop. Imej besar dikecilkan secara automatik.</small>
-      </fieldset>
+      <p class="kp-main__intro">Maklumat &amp; imej ini dicetak pada setiap surat dan dikongsi dengan modul lain (invois, sijil).
+        Kedudukan imej disimpan secara automatik; papar/sorok boleh juga diubah untuk setiap surat dalam borang.</p>
+      <div class="sr-ks">
+        <div class="sr-ks__ctrl">
+          <form id="sr-lh-form" class="sr-form sr-form--lh">
+            <fieldset class="sr-fieldset"><legend>Maklumat organisasi</legend><div id="sr-lh-fields"></div>
+              <button type="submit" class="kp-btn">Simpan maklumat</button>
+            </fieldset>
+          </form>
+          <fieldset class="sr-fieldset"><legend>Imej &amp; kedudukan</legend>
+            <div class="sr-img-cards" id="sr-lh-images"></div>
+            <small class="sr-field__help">Imej besar dikecilkan secara automatik. 1 pt ≈ 0.35 mm.</small>
+          </fieldset>
+        </div>
+        <div class="sr-ks__preview">
+          <p class="sr-preview__note">Pratonton contoh surat</p>
+          <div class="sr-ks__scroll" id="sr-ks-scroll">
+            <div class="sr-page-wrap" id="sr-ks-wrap"><div class="sr-page" id="sr-ks-page"></div></div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 

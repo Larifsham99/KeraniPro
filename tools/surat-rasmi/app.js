@@ -13,6 +13,8 @@ import { defaultsFor, swapLangDefaults, renderFields, readForm, applyVisibility,
 import { renderHtml } from './lib/render-html.js';
 import { janaPdfSurat, loadPdfMake, FONTS } from './lib/render-pdf.js';
 import { intipRujukan, ambilRujukan, bersihKod } from './lib/rujukan.js';
+import { getSusunAtur, lhUntukSurat, sediakanImej, SUSUN_LALAI, HAD } from './lib/susun-atur.js';
+import kosong from './templates/kosong.js';
 
 const STORE = 'surat-rasmi';
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -74,13 +76,22 @@ function commonFields(tpl, lh, kodLalai) {
     { section: sec, name: 'ttdNama', label: 'Nama', type: 'text', default: lh.namaPenandatangan || '' },
     { section: sec, name: 'ttdJawatan', label: 'Jawatan', type: 'textarea', rows: 2, default: lh.jawatanPenandatangan || '',
       help: 'Boleh lebih dari satu baris.' },
-    { section: sec, name: 'ttdSertaOrganisasi', label: 'Cetak nama organisasi di bawah jawatan', type: 'checkbox', default: true },
-    { section: sec, name: 'sertaTandatangan', label: 'Sertakan imej tandatangan', type: 'checkbox', default: true,
-      help: lh.tandatangan ? '' : 'Tiada imej tandatangan disimpan — muat naik di tab Kepala Surat.' },
-    { section: sec, name: 'sertaCop', label: 'Sertakan cop', type: 'checkbox', default: false,
-      help: lh.cop ? '' : 'Tiada imej cop disimpan — muat naik di tab Kepala Surat.' }
+    { section: sec, name: 'ttdSertaOrganisasi', label: 'Cetak nama organisasi di bawah jawatan', type: 'checkbox', default: true }
   ];
-  return { meta, ttd };
+  // Papar/sorok imej untuk surat ini. Lalai ikut tetapan "Papar secara lalai" di tab Kepala Surat.
+  const s = getSusunAtur(lh);
+  const tiada = (n) => `Tiada ${n} disimpan — muat naik di tab Kepala Surat.`;
+  const imej = [
+    { section: 'Imej', name: 'sertaGambarKepala', label: 'Papar gambar kepala surat', type: 'checkbox', default: s.kepala.papar,
+      help: lh.gambarKepala ? '' : tiada('gambar kepala surat') },
+    { section: 'Imej', name: 'sertaLogo', label: 'Papar logo', type: 'checkbox', default: s.logo.papar,
+      help: lh.logo ? '' : tiada('logo') },
+    { section: 'Imej', name: 'sertaTandatangan', label: 'Papar tandatangan', type: 'checkbox', default: s.tandatangan.papar,
+      help: lh.tandatangan ? '' : tiada('imej tandatangan') },
+    { section: 'Imej', name: 'sertaCop', label: 'Papar cop', type: 'checkbox', default: s.cop.papar,
+      help: lh.cop ? 'Kedudukan & saiz imej boleh dilaras di tab Kepala Surat.' : tiada('imej cop') }
+  ];
+  return { meta, ttd: [...imej, ...ttd] };
 }
 
 /* ================================================================ bina surat */
@@ -96,10 +107,15 @@ async function resolveRujukan(data, record, commit) {
   return { rujukan: await ambilRujukan(kod, tahun), auto: true, tetap: true };
 }
 
-/** Bina blok surat untuk rekod/data tertentu. */
-export function buildBlocks(tpl, data, lang, lh, rujukan) {
-  const ctx = { lang, lh, data, rujukan, tarikh: data.tarikh || todayISO() };
-  return tpl.build(ctx);
+/**
+ * Sediakan surat: kepala surat berkesan (ikut pilihan papar imej) + blok templat.
+ * Pulangkan { blocks, lh } — hantar kedua-duanya ke renderHtml / janaPdfSurat.
+ */
+export async function sediaSurat(tpl, data, lang, lh, rujukan) {
+  const lhS = lhUntukSurat(lh, data);
+  await sediakanImej(lhS);
+  const ctx = { lang, lh: lhS, data, rujukan, tarikh: data.tarikh || todayISO() };
+  return { blocks: tpl.build(ctx), lh: lhS };
 }
 
 function namaFail(tpl, data, rujukan) {
@@ -145,7 +161,7 @@ async function openEditor({ tplId, recordId }) {
 
   $('#sr-editor-title').textContent = `${tpl.ikon} ${tpl.nama}`;
   $('#sr-editor-sub').textContent = record ? `Mengedit surat tersimpan · ${record.rujukan || ''}` : 'Surat baharu';
-  $('#sr-lh-warning').hidden = Boolean(state.lh.namaSyarikat || state.lh.logo);
+  $('#sr-lh-warning').hidden = Boolean(state.lh.namaSyarikat || state.lh.logo || state.lh.gambarKepala);
   const form = $('#sr-form');
   form.innerHTML = renderFields(state.fields, state.data, state.lang);
   setPane(location.hash.includes('lihat') ? 'preview' : 'form');
@@ -172,8 +188,8 @@ function onFormChange(e) {
 async function refreshPreview() {
   if (!state.tpl) return;
   const { rujukan, auto, tetap } = await resolveRujukan(state.data, state.record, false);
-  const blocks = buildBlocks(state.tpl, state.data, state.lang, state.lh, rujukan);
-  $('#sr-page').innerHTML = renderHtml(blocks, state.lh);
+  const surat = await sediaSurat(state.tpl, state.data, state.lang, state.lh, rujukan);
+  $('#sr-page').innerHTML = renderHtml(surat.blocks, surat.lh);
   $('#sr-ruj-note').textContent = auto && !tetap
     ? `Rujukan ${rujukan} akan ditetapkan bila surat disimpan atau PDF dijana.`
     : `Rujukan: ${rujukan}`;
@@ -252,8 +268,8 @@ async function onJanaPdf() {
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Menjana…';
   try {
     const rec = await simpan({ status: 'dijana' });
-    const blocks = buildBlocks(state.tpl, rec.data, rec.bahasa, state.lh, rec.rujukan);
-    await janaPdfSurat(blocks, state.lh, { filename: namaFail(state.tpl, rec.data, rec.rujukan), title: rec.tajuk });
+    const surat = await sediaSurat(state.tpl, rec.data, rec.bahasa, state.lh, rec.rujukan);
+    await janaPdfSurat(surat.blocks, surat.lh, { filename: namaFail(state.tpl, rec.data, rec.rujukan), title: rec.tajuk });
     await save(STORE, { ...rec, pdfDijanaPada: new Date().toISOString() }).then((x) => { state.record = x; });
     toast('PDF dijana dan surat disimpan.', 'ok');
   } catch (e) {
@@ -305,8 +321,8 @@ async function janaSemula(id, btn) {
   btn.disabled = true;
   try {
     const lh = await getLetterhead();
-    const blocks = buildBlocks(tpl, rec.data, rec.bahasa, lh, rec.rujukan);
-    await janaPdfSurat(blocks, lh, { filename: namaFail(tpl, rec.data, rec.rujukan), title: rec.tajuk });
+    const surat = await sediaSurat(tpl, rec.data, rec.bahasa, lh, rec.rujukan);
+    await janaPdfSurat(surat.blocks, surat.lh, { filename: namaFail(tpl, rec.data, rec.rujukan), title: rec.tajuk });
     await save(STORE, { ...rec, status: 'dijana', pdfDijanaPada: new Date().toISOString() });
     toast('PDF dijana.', 'ok');
   } catch (e) {
@@ -326,23 +342,121 @@ const LH_FIELDS = [
   ['namaPenandatangan', 'Nama penandatangan lalai', 'text'],
   ['jawatanPenandatangan', 'Jawatan penandatangan lalai', 'text']
 ];
-const IMG_LABEL = { logo: 'Logo', cop: 'Cop', tandatangan: 'Tandatangan' };
+const IMG_LABEL = { gambarKepala: 'Gambar kepala surat', logo: 'Logo', tandatangan: 'Tandatangan', cop: 'Cop' };
+const IMG_ORDER = ['gambarKepala', 'logo', 'tandatangan', 'cop'];
+const JAJAR = [['kiri', 'Kiri'], ['tengah', 'Tengah'], ['kanan', 'Kanan']];
+const XY = [
+  ['x', 'range', 'Anjak mendatar (pt) — negatif ke kiri', HAD.x],
+  ['y', 'range', 'Anjak menegak (pt) — negatif ke atas', HAD.y]
+];
+/** Kawalan kedudukan/saiz/papar setiap imej. Kunci = bahagian dalam susunAtur. */
+const KAWALAN = {
+  gambarKepala: { kunci: 'kepala', bawah: false,
+    help: 'Kepala surat siap reka (cth. imbasan atau rekaan Canva) yang dicetak di atas surat. Guna imej lebar (±2000px).',
+    ctrl: [
+      ['papar', 'checkbox', 'Papar secara lalai dalam surat'],
+      ['gantiTeks', 'checkbox', 'Sembunyikan teks kepala surat (nama, alamat, logo) bila gambar ini dipapar'],
+      ['penuh', 'checkbox', 'Lebar penuh halaman (tepi ke tepi, dari bucu atas)'],
+      ['lebar', 'range', 'Lebar (%)', HAD.lebar],
+      ['jajar', 'select', 'Jajaran', JAJAR], ...XY] },
+  logo: { kunci: 'logo', bawah: false, help: 'Dipapar bersama teks kepala surat.',
+    ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizLogo],
+      ['jajar', 'select', 'Kedudukan logo', JAJAR], ...XY] },
+  tandatangan: { kunci: 'tandatangan', bawah: true, help: 'Guna PNG berlatar telus.',
+    ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Lebar maksimum (pt)', HAD.saizTtd], ...XY] },
+  cop: { kunci: 'cop', bawah: true, help: 'Guna PNG berlatar telus. Anjak ke kiri (X negatif) untuk bertindih dengan tandatangan.',
+    ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizCop], ...XY] }
+};
+
+const ks = { lh: null, susun: null };
+
+function kawalanHtml(f, lh) {
+  const k = KAWALAN[f]; const v = ks.susun[k.kunci];
+  const ada = Boolean(lh[f]);
+  const ctrl = k.ctrl.map(([name, type, label, opt]) => {
+    const id = `sr-sa-${k.kunci}-${name}`;
+    const attr = `id="${id}" data-susun="${k.kunci}.${name}"`;
+    if (type === 'checkbox') return `<label class="sr-check"><input type="checkbox" ${attr}${v[name] ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+    if (type === 'select') return `<div class="sr-field"><label class="sr-field__label" for="${id}">${esc(label)}</label>
+      <select ${attr}>${opt.map(([val, lab]) => `<option value="${val}"${v[name] === val ? ' selected' : ''}>${lab}</option>`).join('')}</select></div>`;
+    return `<div class="sr-field sr-range"><label class="sr-field__label" for="${id}">${esc(label)} <output data-out="${k.kunci}.${name}">${v[name]}</output></label>
+      <input type="range" ${attr} min="${opt[0]}" max="${opt[1]}" step="1" value="${v[name]}"></div>`;
+  }).join('');
+  return `<div class="sr-img-card" data-bahagian="${k.kunci}">
+    <div class="sr-img-card__head">
+      <div class="sr-img-slot__label">${IMG_LABEL[f]}</div>
+      <div class="sr-img-slot__preview">${ada ? `<img src="${esc(lh[f])}" alt="${IMG_LABEL[f]}">` : '<span>Tiada</span>'}</div>
+      <div class="sr-img-card__btns">
+        <label class="kp-btn kp-btn--ghost">${ada ? 'Tukar' : 'Muat naik'}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-img="${f}" hidden></label>
+        ${ada ? `<button type="button" class="kp-btn kp-btn--danger" data-img-remove="${f}">Buang</button>` : ''}
+      </div>
+      <small class="sr-field__help">${esc(k.help)}</small>
+    </div>
+    <fieldset class="sr-img-card__ctrl"${ada ? '' : ' disabled'}>
+      ${ada ? '' : '<small class="sr-field__help">Muat naik imej dahulu untuk melaras kedudukannya.</small>'}
+      ${ctrl}
+      <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="${k.kunci}">Set semula kedudukan</button>
+    </fieldset>
+  </div>`;
+}
 
 async function renderKepalaSurat() {
   showView('kepala-surat');
   const lh = await getLetterhead();
+  ks.lh = lh; ks.susun = getSusunAtur(lh);
   $('#sr-lh-fields').innerHTML = LH_FIELDS.map(([k, label, type]) => `
     <div class="sr-field"><label class="sr-field__label" for="sr-lh-${k}">${esc(label)}</label>
     ${type === 'textarea'
       ? `<textarea id="sr-lh-${k}" name="${k}" rows="3">${esc(lh[k])}</textarea>`
       : `<input id="sr-lh-${k}" name="${k}" type="${type}" value="${esc(lh[k])}">`}</div>`).join('');
-  $('#sr-lh-images').innerHTML = IMAGE_FIELDS.map((f) => `
-    <div class="sr-img-slot">
-      <div class="sr-img-slot__label">${IMG_LABEL[f]}</div>
-      <div class="sr-img-slot__preview">${lh[f] ? `<img src="${esc(lh[f])}" alt="${IMG_LABEL[f]}">` : '<span>Tiada</span>'}</div>
-      <label class="kp-btn kp-btn--ghost">Muat naik<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-img="${f}" hidden></label>
-      ${lh[f] ? `<button type="button" class="kp-btn kp-btn--danger" data-img-remove="${f}">Buang</button>` : ''}
-    </div>`).join('');
+  $('#sr-lh-images').innerHTML = IMG_ORDER.filter((f) => IMAGE_FIELDS.includes(f)).map((f) => kawalanHtml(f, lh)).join('');
+  await refreshContohKS();
+}
+
+/** Kepala surat semasa (nilai borang yang belum disimpan + susun atur semasa). */
+function lhSemasaKS() {
+  const lh = { ...ks.lh, susunAtur: ks.susun };
+  const form = $('#sr-lh-form');
+  for (const [k] of LH_FIELDS) if (form.elements[k]) lh[k] = form.elements[k].value;
+  return lh;
+}
+
+/** Pratonton contoh surat dalam tab Kepala Surat. */
+async function refreshContohKS(fokus) {
+  if (!ks.lh) return;
+  const lh = lhSemasaKS();
+  const data = {
+    penerimaNama: 'Nama Penerima', penerimaAlamat: 'No. 1, Jalan Contoh\n43000 Kajang, Selangor', salam: 'Tuan/Puan,',
+    tajuk: 'Contoh susun atur surat', bernombor: true, pembuka: true, tarikh: todayISO(),
+    isi: 'Ini ialah pratonton untuk melihat kedudukan gambar kepala surat, logo, tandatangan dan cop. Laraskan kawalan imej — perubahan disimpan secara automatik.',
+    ttdNama: lh.namaPenandatangan || 'Nama Penandatangan', ttdJawatan: lh.jawatanPenandatangan || 'Jawatan'
+  };
+  const surat = await sediaSurat(kosong, data, 'ms', lh, 'SR/' + new Date().getFullYear() + '/001');
+  $('#sr-ks-page').innerHTML = renderHtml(surat.blocks, surat.lh);
+  const wrap = $('#sr-ks-wrap'); const page = $('#sr-ks-page');
+  const scale = Math.min(1, (wrap.clientWidth - 2) / page.offsetWidth);
+  page.style.transform = `scale(${scale})`;
+  wrap.style.height = `${page.offsetHeight * scale}px`;
+  const box = $('#sr-ks-scroll');
+  if (fokus === 'bawah') box.scrollTop = box.scrollHeight;
+  else if (fokus === 'atas') box.scrollTop = 0;
+}
+
+const simpanSusunSoon = debounce(async () => {
+  try { ks.lh = await saveLetterhead({ susunAtur: ks.susun }); } catch (e) { toast(`Gagal menyimpan: ${e.message}`, 'error'); }
+}, 400);
+
+function onSusunInput(e) {
+  const el = e.target.closest('[data-susun]');
+  if (!el) return;
+  const [kunci, name] = el.dataset.susun.split('.');
+  const val = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+  ks.susun = { ...ks.susun, [kunci]: { ...ks.susun[kunci], [name]: val } };
+  const out = $(`[data-out="${el.dataset.susun}"]`);
+  if (out) out.textContent = val;
+  const bawah = kunci === 'tandatangan' || kunci === 'cop';
+  refreshContohKS(bawah ? 'bawah' : 'atas');
+  simpanSusunSoon();
 }
 
 /** Kecilkan imej besar sebelum simpan (PDF lebih kecil, IndexedDB lebih ringan). */
@@ -436,18 +550,31 @@ function bind() {
     const input = e.target.closest('[data-img]');
     if (!input?.files?.[0]) return;
     try {
-      const data = await kecilkanImej(await fileToBase64(input.files[0]));
+      const data = await kecilkanImej(await fileToBase64(input.files[0]), input.dataset.img === 'gambarKepala' ? 2200 : 900);
       await setImage(input.dataset.img, data);
       toast(`${IMG_LABEL[input.dataset.img]} disimpan.`, 'ok');
       renderKepalaSurat();
     } catch (err) { toast(`Gagal: ${err.message}`, 'error'); }
   });
   $('#sr-lh-images').addEventListener('click', async (e) => {
+    const reset = e.target.closest('[data-susun-reset]');
+    if (reset) {
+      const k = reset.dataset.susunReset;
+      const { papar } = ks.susun[k];
+      ks.susun = { ...ks.susun, [k]: { ...SUSUN_LALAI[k], papar } };
+      ks.lh = await saveLetterhead({ susunAtur: ks.susun });
+      await renderKepalaSurat();
+      return;
+    }
     const b = e.target.closest('[data-img-remove]');
     if (!b) return;
+    if (!confirm(`Buang ${IMG_LABEL[b.dataset.imgRemove].toLowerCase()}?`)) return;
     await removeImage(b.dataset.imgRemove);
     renderKepalaSurat();
   });
+  $('#sr-lh-images').addEventListener('input', onSusunInput);
+  $('#sr-lh-form').addEventListener('input', debounce(() => refreshContohKS(), 250));
+  addEventListener('resize', debounce(() => { if (!$('[data-view="kepala-surat"]').hidden) refreshContohKS(); }, 150));
 
   addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
   addEventListener('hashchange', guardedRoute);
