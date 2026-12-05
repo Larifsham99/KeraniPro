@@ -6,10 +6,14 @@
 import { esc, parseInline, lines } from './format.js';
 import { PAGE_W, PAGE_H, marginPt, geometriKepala, geometriTtd } from './susun-atur.js';
 
-/** Imej bersaiz tepat (pt) dengan anjakan relatif x/y — sepadan dengan relativePosition pdfmake. */
+/**
+ * Imej bersaiz tepat (pt) dengan anjakan relatif x/y — sepadan dengan relativePosition pdfmake.
+ * Semua imej berada di LAPISAN BAWAH (z-index:-1 dalam .sr-doc yang `isolation:isolate`), supaya teks
+ * sentiasa di atas imej — sama seperti PDF, di mana imej dilukis dahulu dan teks selepasnya.
+ */
 function imgTag(url, w, h, { x = 0, y = 0, style = '', cls = '', alt = '' } = {}) {
-  const off = x || y ? `position:relative;left:${x}pt;top:${y}pt;` : '';
-  return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="${esc(alt)}" style="width:${w}pt;height:${h}pt;${off}${style}">`;
+  const pos = `position:relative;z-index:-1;${x || y ? `left:${x}pt;top:${y}pt;` : ''}`;
+  return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="${esc(alt)}" style="width:${w}pt;height:${h}pt;${pos}${style}">`;
 }
 
 function inline(text) {
@@ -36,7 +40,7 @@ export function renderLetterheadHtml(lh) {
     const b = g.banner;
     if (b.penuh) {
       html += imgTag(b.url, b.w, b.h, { cls: 'sr-doc__banner--penuh', alt: 'Kepala surat',
-        style: `position:absolute;left:${b.left + b.x}pt;top:${b.y}pt;` });
+        style: `position:absolute;left:${b.left + b.x}pt;top:${b.y}pt;z-index:-1;` });
       if (b.ruang) html += `<div style="height:${b.ruang}pt"></div>`;
     } else {
       html += `<div class="sr-doc__banner">${imgTag(b.url, b.w, b.h, { x: b.x, y: b.y, alt: 'Kepala surat', style: `margin-left:${b.left}pt;` })}</div>`;

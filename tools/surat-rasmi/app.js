@@ -497,6 +497,51 @@ function onSusunInput(e) {
   simpanSusunSoon();
 }
 
+/** 'halaman' jika imej berbentuk halaman (potret, nisbah hampir A4), selain itu 'banner'. */
+async function modDariNisbah(dataUrl) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+  const r = (img.naturalHeight || 1) / (img.naturalWidth || 1);
+  return r >= 1.2 && r <= 1.7 ? 'halaman' : 'banner';
+}
+
+/**
+ * Anggar margin atas/bawah (mm) bagi letterhead A4: imbas baris piksel dari atas & bawah, cari di mana
+ * reka bentuk kepala/kaki berakhir (diikuti jalur kosong). Tera air di tengah halaman tidak dikira
+ * kerana imbasan berhenti pada jalur kosong pertama. Tiada reka bentuk dikesan → margin lalai.
+ */
+async function kesanMarginLetterhead(dataUrl) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+  const W = 200; const H = Math.round(W * img.naturalHeight / img.naturalWidth);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data;
+  const ada = (y) => { // baris ada "dakwat" (bukan putih/hampir putih)
+    let n = 0;
+    for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 < 235) n++; }
+    return n / W > 0.02;
+  };
+  const jalur = Math.max(3, Math.round(H * 0.015)); // jalur kosong minimum (~4.5 mm)
+  const imbas = (mula, arah, had) => {
+    let y = mula; let ditemui = false;
+    while (Math.abs(y - mula) < had && !ada(y)) y += arah;             // langkau ruang kosong di tepi
+    if (Math.abs(y - mula) >= had) return 0;                            // tiada reka bentuk
+    while (Math.abs(y - mula) < had) {
+      let kosong = 0;
+      while (kosong < jalur && Math.abs(y + arah * kosong - mula) < had && !ada(y + arah * kosong)) kosong++;
+      if (kosong >= jalur) { ditemui = true; break; }
+      y += arah * (kosong + 1);
+    }
+    return ditemui ? Math.abs(y - mula) : 0;
+  };
+  const mmPerPx = 297 / H;
+  const kepala = imbas(0, 1, Math.round(H * 0.45)) * mmPerPx;
+  const kaki = imbas(H - 1, -1, Math.round(H * 0.35)) * mmPerPx;
+  const [lo, hi] = HAD.marginAtasBawah;
+  const kira = (v, lalai) => (v ? Math.min(hi, Math.max(lo, Math.round(v + 8))) : lalai);
+  return { atas: kira(kepala, SUSUN_LALAI.margin.atas), bawah: kira(kaki, SUSUN_LALAI.margin.bawah) };
+}
+
 /** Kecilkan imej besar sebelum simpan (PDF lebih kecil, IndexedDB lebih ringan). */
 async function kecilkanImej(dataUrl, max = 900) {
   if (/^data:image\/svg/i.test(dataUrl)) return dataUrl;
@@ -588,9 +633,25 @@ function bind() {
     const input = e.target.closest('[data-img]');
     if (!input?.files?.[0]) return;
     try {
-      const data = await kecilkanImej(await fileToBase64(input.files[0]), input.dataset.img === 'gambarKepala' ? 2200 : 900);
-      await setImage(input.dataset.img, data);
-      toast(`${IMG_LABEL[input.dataset.img]} disimpan.`, 'ok');
+      const f = input.dataset.img;
+      const data = await kecilkanImej(await fileToBase64(input.files[0]), f === 'gambarKepala' ? 2200 : 900);
+      await setImage(f, data);
+      let mesej = `${IMG_LABEL[f]} disimpan.`;
+      if (f === 'gambarKepala') {
+        // Kesan saiz A4 (nisbah tinggi/lebar ≈ 1.414): guna mod letterhead penuh (latar), bukan banner.
+        const mod = await modDariNisbah(data);
+        ks.susun = { ...ks.susun, kepala: { ...ks.susun.kepala, mod, gantiTeks: true } };
+        mesej = 'Gambar kepala surat disimpan sebagai banner di bahagian atas.';
+        if (mod === 'halaman') {
+          // Ukur kepala & kaki reka bentuk letterhead, set margin supaya teks bermula di bawah kepala.
+          const m = await kesanMarginLetterhead(data);
+          ks.susun = { ...ks.susun, margin: { ...ks.susun.margin, ...m } };
+          mesej = `Gambar saiz A4 dikesan — dipasang sebagai letterhead penuh di lapisan bawah. `
+            + `Margin atas ${ks.susun.margin.atas} mm, bawah ${ks.susun.margin.bawah} mm dilaras automatik (boleh ubah).`;
+        }
+        ks.lh = await saveLetterhead({ susunAtur: ks.susun });
+      }
+      toast(mesej, 'ok');
       renderKepalaSurat();
     } catch (err) { toast(`Gagal: ${err.message}`, 'error'); }
   });

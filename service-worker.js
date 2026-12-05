@@ -7,7 +7,7 @@
  * hash kandungan fail — bila mana-mana fail berubah, versi berubah dan pengguna dapat kemas kini.
  */
 // PRECACHE:START
-const CACHE_VERSION = '6b339d84455a';
+const CACHE_VERSION = '53e7298b41e3';
 const SHELL = [
   './',
   './icons/apple-touch-icon.png',
