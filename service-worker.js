@@ -3,7 +3,7 @@
  * Cache shell aplikasi supaya boleh dibuka tanpa internet.
  * PENTING: naikkan CACHE_VERSION setiap kali fail dalam SHELL berubah / fail baharu ditambah.
  */
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `keranipro-shell-${CACHE_VERSION}`;
 
 const SHELL = [
@@ -22,7 +22,36 @@ const SHELL = [
   './tools/invois/index.html',
   './tools/pdf-tools/index.html',
   './tools/ubat-pdf/index.html',
-  './tools/sijil/index.html'
+  './tools/sijil/index.html',
+  // Modul: Surat Rasmi & Invois
+  './tools/invois/app.js',
+  './tools/invois/kira.js',
+  './tools/invois/pdf.js',
+  './tools/invois/style.css',
+  './tools/invois/vendor/pdfmake.min.js',
+  './tools/invois/vendor/vfs_fonts.js',
+  './tools/surat-rasmi/app.js',
+  './tools/surat-rasmi/lib/compose.js',
+  './tools/surat-rasmi/lib/form.js',
+  './tools/surat-rasmi/lib/format.js',
+  './tools/surat-rasmi/lib/render-html.js',
+  './tools/surat-rasmi/lib/render-pdf.js',
+  './tools/surat-rasmi/lib/rujukan.js',
+  './tools/surat-rasmi/style.css',
+  './tools/surat-rasmi/templates/index.js',
+  './tools/surat-rasmi/templates/jemputan.js',
+  './tools/surat-rasmi/templates/kebenaran.js',
+  './tools/surat-rasmi/templates/kosong.js',
+  './tools/surat-rasmi/templates/minit.js',
+  './tools/surat-rasmi/templates/notis.js',
+  './tools/surat-rasmi/templates/pengesahan.js',
+  './tools/surat-rasmi/templates/permohonan.js',
+  './tools/surat-rasmi/templates/tawaran.js',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Bold.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-BoldItalic.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Italic.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Regular.ttf',
+  './tools/surat-rasmi/vendor/pdfmake.min.js'
 ];
 
 self.addEventListener('install', (event) => {

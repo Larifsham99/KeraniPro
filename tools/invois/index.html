@@ -9,6 +9,7 @@
   <link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
   <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
   <header class="kp-header">
@@ -18,19 +19,255 @@
     </div>
   </header>
 
-  <main class="kp-main">
-    <!-- Modul invois: kandungan akan dibina dalam sesi berasingan. Rujuk PROJECT.md. -->
-    <section class="kp-placeholder">
-      <div class="kp-placeholder__icon" aria-hidden="true">🧾</div>
-      <h2>Invois</h2>
-      <p>Jana invois dan sebut harga dalam format PDF.</p>
-      <p><span class="kp-badge">Coming soon</span></p>
-      <p><a class="kp-btn" href="../../index.html">Kembali ke menu</a></p>
+  <nav class="inv-tabs" aria-label="Navigasi invois">
+    <a class="inv-tabs__item" href="#baharu" data-tab="baharu">＋ Invois Baharu</a>
+    <a class="inv-tabs__item" href="#senarai" data-tab="senarai">Invois Tersimpan</a>
+    <a class="inv-tabs__item" href="#tetapan" data-tab="tetapan">⚙ Tetapan</a>
+  </nav>
+
+  <main class="kp-main inv-main">
+    <p id="inv-amaran-lh" class="inv-notis" hidden>
+      Maklumat syarikat (kepala invois) belum diisi. <a href="#tetapan">Isi di Tetapan</a> supaya nama, logo dan alamat
+      syarikat dipaparkan pada invois.
+    </p>
+
+    <!-- ============ BORANG ============ -->
+    <section id="paparan-borang" class="inv-view" hidden>
+      <form id="inv-borang" novalidate autocomplete="off">
+        <div class="inv-borang__kepala">
+          <h2 id="inv-borang-tajuk">Invois Baharu</h2>
+          <span id="inv-borang-no" class="inv-chip"></span>
+        </div>
+
+        <fieldset class="inv-panel">
+          <legend class="inv-panel__tajuk"><span class="inv-langkah">1</span> Pelanggan</legend>
+          <label class="inv-medan">
+            <span>Pilih pelanggan tersimpan</span>
+            <select id="inv-pilih-pelanggan">
+              <option value="">— Pelanggan baharu —</option>
+            </select>
+          </label>
+          <div class="inv-grid">
+            <label class="inv-medan inv-grid__penuh">
+              <span>Nama pelanggan <b class="inv-wajib">*</b></span>
+              <input name="pelangganNama" required placeholder="cth: Kedai Runcit Ali">
+            </label>
+            <label class="inv-medan inv-grid__penuh">
+              <span>Alamat</span>
+              <textarea name="pelangganAlamat" rows="3" placeholder="No. 1, Jalan ..."></textarea>
+            </label>
+            <label class="inv-medan">
+              <span>No. telefon</span>
+              <input name="pelangganTelefon" type="tel" inputmode="tel" placeholder="012-345 6789">
+            </label>
+            <label class="inv-semak">
+              <input type="checkbox" name="simpanPelanggan" checked>
+              <span>Simpan / kemas kini pelanggan ini dalam senarai</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="inv-panel">
+          <legend class="inv-panel__tajuk"><span class="inv-langkah">2</span> Tarikh</legend>
+          <div class="inv-grid inv-grid--3">
+            <label class="inv-medan">
+              <span>Tarikh invois <b class="inv-wajib">*</b></span>
+              <input name="tarikh" type="date" required>
+            </label>
+            <label class="inv-medan">
+              <span>Tempoh kredit (hari)</span>
+              <input name="tempohKredit" type="number" min="0" step="1" inputmode="numeric" list="inv-senarai-kredit">
+              <datalist id="inv-senarai-kredit">
+                <option value="0"></option><option value="7"></option><option value="14"></option>
+                <option value="30"></option><option value="60"></option><option value="90"></option>
+              </datalist>
+            </label>
+            <label class="inv-medan">
+              <span>Tarikh akhir bayaran</span>
+              <input name="tarikhAkhir" type="date">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="inv-panel">
+          <legend class="inv-panel__tajuk"><span class="inv-langkah">3</span> Item / Perkhidmatan</legend>
+          <div class="inv-item-kepala" aria-hidden="true">
+            <span>Perkara</span><span>Kuantiti</span><span>Harga seunit (RM)</span><span>Jumlah (RM)</span><span></span>
+          </div>
+          <ol id="inv-item" class="inv-item"></ol>
+          <button type="button" id="inv-tambah-item" class="kp-btn inv-btn--garis">＋ Tambah item</button>
+        </fieldset>
+
+        <fieldset class="inv-panel">
+          <legend class="inv-panel__tajuk"><span class="inv-langkah">4</span> Diskaun &amp; Cukai</legend>
+          <div class="inv-grid inv-grid--3">
+            <div class="inv-medan">
+              <span>Jenis diskaun</span>
+              <div class="inv-segmen" role="radiogroup" aria-label="Jenis diskaun">
+                <label><input type="radio" name="diskaunJenis" value="peratus" checked><span>Peratus (%)</span></label>
+                <label><input type="radio" name="diskaunJenis" value="tetap"><span>Jumlah tetap (RM)</span></label>
+              </div>
+            </div>
+            <label class="inv-medan">
+              <span id="inv-label-diskaun">Diskaun (%)</span>
+              <input name="diskaunNilai" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+            </label>
+            <label class="inv-medan">
+              <span>SST / Cukai (%)</span>
+              <input name="cukaiPeratus" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+              <small>Set 0 jika tidak berkenaan.</small>
+            </label>
+          </div>
+
+          <dl class="inv-ringkasan" aria-live="polite">
+            <div><dt>Subjumlah</dt><dd id="r-sub">RM 0.00</dd></div>
+            <div><dt id="r-diskaun-label">Diskaun</dt><dd id="r-diskaun">- RM 0.00</dd></div>
+            <div><dt id="r-cukai-label">SST / Cukai</dt><dd id="r-cukai">RM 0.00</dd></div>
+            <div class="inv-ringkasan__besar"><dt>Jumlah Besar</dt><dd id="r-besar">RM 0.00</dd></div>
+            <p id="r-perkataan" class="inv-ringkasan__perkataan"></p>
+          </dl>
+        </fieldset>
+
+        <fieldset class="inv-panel">
+          <legend class="inv-panel__tajuk"><span class="inv-langkah">5</span> Nota &amp; Status</legend>
+          <label class="inv-medan">
+            <span>Nota / terma bayaran</span>
+            <textarea name="nota" rows="4" placeholder="cth: Sila bayar ke Maybank 1234 5678 9012 (Syarikat ABC). Hantar bukti bayaran melalui WhatsApp."></textarea>
+          </label>
+          <label class="inv-medan inv-medan--sempit">
+            <span>Status</span>
+            <select name="status">
+              <option value="belum">Belum Bayar</option>
+              <option value="sudah">Sudah Bayar</option>
+              <option value="tertunggak">Tertunggak</option>
+            </select>
+          </label>
+        </fieldset>
+
+        <p id="inv-ralat" class="inv-ralat" role="alert" hidden></p>
+
+        <div class="inv-tindakan inv-tindakan--lekat">
+          <a href="#senarai" class="kp-btn inv-btn--garis">Batal</a>
+          <button type="submit" class="kp-btn">Simpan &amp; Pratonton</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ PRATONTON ============ -->
+    <section id="paparan-pratonton" class="inv-view" hidden>
+      <div class="inv-tindakan inv-tindakan--atas">
+        <a id="inv-p-edit" class="kp-btn inv-btn--garis" href="#">✎ Edit</a>
+        <label class="inv-status-pilih">
+          <span class="inv-sr">Status</span>
+          <select id="inv-p-status">
+            <option value="belum">Belum Bayar</option>
+            <option value="sudah">Sudah Bayar</option>
+            <option value="tertunggak">Tertunggak</option>
+          </select>
+        </label>
+        <span class="inv-spacer"></span>
+        <button id="inv-p-pdf" type="button" class="kp-btn">⬇ Jana PDF</button>
+        <button id="inv-p-wa" type="button" class="kp-btn inv-btn--wa">Hantar ke WhatsApp</button>
+      </div>
+      <div class="inv-kertas-bekas">
+        <article id="inv-kertas" class="inv-kertas"></article>
+      </div>
+    </section>
+
+    <!-- ============ SENARAI ============ -->
+    <section id="paparan-senarai" class="inv-view" hidden>
+      <div class="inv-penapis">
+        <div class="inv-penapis__chip" role="group" aria-label="Tapis ikut status">
+          <button type="button" data-tapis="semua" aria-pressed="true">Semua</button>
+          <button type="button" data-tapis="belum" aria-pressed="false">Belum Bayar</button>
+          <button type="button" data-tapis="tertunggak" aria-pressed="false">Tertunggak</button>
+          <button type="button" data-tapis="sudah" aria-pressed="false">Sudah Bayar</button>
+        </div>
+        <input id="inv-cari" type="search" placeholder="Cari no. invois / pelanggan…" aria-label="Cari invois">
+      </div>
+      <p id="inv-senarai-ringkas" class="inv-senarai-ringkas"></p>
+      <ul id="inv-senarai" class="inv-senarai"></ul>
+      <div id="inv-kosong" class="kp-placeholder" hidden>
+        <div class="kp-placeholder__icon" aria-hidden="true">🧾</div>
+        <p id="inv-kosong-teks">Belum ada invois.</p>
+        <p><a class="kp-btn" href="#baharu">＋ Cipta invois pertama</a></p>
+      </div>
+    </section>
+
+    <!-- ============ TETAPAN ============ -->
+    <section id="paparan-tetapan" class="inv-view" hidden>
+      <form id="inv-tetapan" class="inv-panel" novalidate>
+        <h2 class="inv-panel__tajuk">Maklumat Syarikat (Kepala Invois)</h2>
+        <p class="inv-bantu">Dikongsi dengan modul lain KeraniPro (surat, sijil).</p>
+        <div class="inv-logo">
+          <div id="inv-logo-pratonton" class="inv-logo__kotak">Tiada logo</div>
+          <div class="inv-logo__butang">
+            <label class="kp-btn inv-btn--garis">Muat naik logo<input id="inv-logo-fail" type="file" accept="image/*" hidden></label>
+            <button type="button" id="inv-logo-buang" class="kp-btn inv-btn--teks">Buang logo</button>
+          </div>
+        </div>
+        <div class="inv-grid">
+          <label class="inv-medan inv-grid__penuh"><span>Nama syarikat</span><input name="namaSyarikat"></label>
+          <label class="inv-medan"><span>No. pendaftaran (SSM)</span><input name="noPendaftaran"></label>
+          <label class="inv-medan"><span>No. telefon</span><input name="telefon" type="tel"></label>
+          <label class="inv-medan inv-grid__penuh"><span>Alamat</span><textarea name="alamat" rows="3"></textarea></label>
+          <label class="inv-medan"><span>Emel</span><input name="emel" type="email"></label>
+          <label class="inv-medan"><span>Laman web</span><input name="laman"></label>
+        </div>
+
+        <h2 class="inv-panel__tajuk inv-panel__tajuk--jarak">Nilai Lalai Invois Baharu</h2>
+        <div class="inv-grid inv-grid--3">
+          <label class="inv-medan"><span>Tempoh kredit (hari)</span><input name="lalaiKredit" type="number" min="0" step="1"></label>
+          <label class="inv-medan"><span>SST / Cukai (%)</span><input name="lalaiCukai" type="number" min="0" step="0.01"></label>
+        </div>
+        <label class="inv-medan"><span>Nota / terma bayaran lalai</span><textarea name="lalaiNota" rows="3"></textarea></label>
+
+        <div class="inv-tindakan"><button type="submit" class="kp-btn">Simpan Tetapan</button></div>
+      </form>
+
+      <section class="inv-panel">
+        <h2 class="inv-panel__tajuk">Pelanggan Tersimpan</h2>
+        <ul id="inv-senarai-pelanggan" class="inv-pelanggan"></ul>
+      </section>
     </section>
   </main>
 
-  <footer class="kp-footer">&copy; Mawar Ikhlas Digital</footer>
+  <!-- ============ DIALOG WHATSAPP ============ -->
+  <dialog id="inv-dialog-wa" class="inv-dialog">
+    <form method="dialog" class="inv-dialog__isi">
+      <h2>Hantar ke WhatsApp</h2>
+      <p class="inv-bantu">WhatsApp tidak membenarkan pelayar melampirkan fail secara automatik, jadi ikut dua langkah ini:</p>
+      <ol class="inv-langkah-wa">
+        <li>
+          <strong>Muat turun PDF invois</strong>
+          <button type="button" id="inv-wa-1" class="kp-btn">⬇ Muat turun PDF</button>
+        </li>
+        <li>
+          <strong>Buka WhatsApp</strong> — mesej sudah diisi. Tekan 📎 dan lampirkan fail PDF tadi.
+          <label class="inv-medan">
+            <span>No. WhatsApp pelanggan</span>
+            <input id="inv-wa-tel" type="tel" inputmode="tel" placeholder="012-345 6789 (kosongkan untuk pilih kenalan)">
+          </label>
+          <label class="inv-medan">
+            <span>Mesej</span>
+            <textarea id="inv-wa-mesej" rows="5"></textarea>
+          </label>
+          <button type="button" id="inv-wa-2" class="kp-btn inv-btn--wa">Buka WhatsApp</button>
+        </li>
+      </ol>
+      <div id="inv-wa-kongsi-bekas" class="inv-wa-kongsi" hidden>
+        <p class="inv-bantu">Di telefon? Anda juga boleh kongsi PDF terus (pilih WhatsApp dalam senarai):</p>
+        <button type="button" id="inv-wa-kongsi" class="kp-btn inv-btn--garis">Kongsi PDF terus…</button>
+      </div>
+      <div class="inv-tindakan"><button class="kp-btn inv-btn--teks" value="tutup">Tutup</button></div>
+    </form>
+  </dialog>
 
+  <div id="inv-toast" class="inv-toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="kp-footer">&copy; Mawar Ikhlas Digital · Data disimpan dalam peranti anda sahaja</footer>
+
+  <script type="module" src="app.js?v=1"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../service-worker.js', { scope: '../../' }).catch(function () {});
   </script>
