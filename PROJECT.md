@@ -116,7 +116,12 @@ tools/surat-rasmi/
   Nombor diambil hanya bila simpan/jana PDF (pratonton hanya "intip").
 - **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul),
   dengan kawalan kedudukan (anjakan X/Y dalam pt), saiz, jajaran dan "papar secara lalai" untuk setiap imej + pratonton langsung.
-  Gambar kepala surat boleh lebar penuh halaman (tepi ke tepi) dan boleh menggantikan teks kepala surat.
+  Gambar kepala surat ada 2 mod (`susunAtur.kepala.mod`): `banner` (di atas surat; boleh lebar penuh halaman) dan
+  `halaman` (letterhead A4 penuh sebagai latar, teks ditindih; pilihan ulang setiap halaman). Kedua-dua mod boleh
+  menggantikan teks kepala surat.
+- **Margin surat:** `susunAtur.margin` = `{ atas, bawah, kiri, kanan }` dalam **mm** (lalai 14/18/20/20), dipakai pada
+  semua halaman PDF dan pratonton (`marginPt(lh)`, `contentW(lh)` dalam `lib/susun-atur.js`). Pratonton tab Kepala Surat
+  melukis garis panduan margin.
 - **Papar/sorok imej per surat:** medan `sertaGambarKepala`, `sertaLogo`, `sertaTandatangan`, `sertaCop` dalam data surat
   (lalai ikut `susunAtur.*.papar`). `lhUntukSurat(lh, data)` menghasilkan kepala surat "berkesan" yang dihantar ke templat & renderer.
 - **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs` (lihat "Terbit & kemas kini automatik").

@@ -9,20 +9,43 @@
  */
 
 export const PAGE_W = 595.28;               // A4
-export const MARGIN = [57, 40, 57, 50];     // kiri, atas, kanan, bawah
-export const CONTENT_W = PAGE_W - MARGIN[0] - MARGIN[2];
+export const PAGE_H = 841.89;
+const PT_PER_MM = 72 / 25.4;
 
+/**
+ * kepala.mod:
+ *   'banner'  — gambar kepala di bahagian atas surat (lebar/jajaran/anjakan boleh laras)
+ *   'halaman' — gambar letterhead SATU HALAMAN A4 penuh; teks surat ditindih di atasnya.
+ *               Guna margin surat supaya teks tidak bertindih dengan reka bentuk kepala/kaki.
+ * margin: margin kandungan surat dalam mm (dipakai pada semua halaman PDF & pratonton).
+ */
 export const SUSUN_LALAI = Object.freeze({
-  kepala: { papar: true, lebar: 100, jajar: 'tengah', penuh: false, gantiTeks: true, x: 0, y: 0 },
+  kepala: { papar: true, mod: 'banner', semuaHalaman: true, lebar: 100, jajar: 'tengah', penuh: false, gantiTeks: true, x: 0, y: 0 },
   logo: { papar: true, saiz: 62, jajar: 'kiri', x: 0, y: 0 },
   tandatangan: { papar: true, saiz: 140, x: 0, y: 0 },
-  cop: { papar: false, saiz: 80, x: 0, y: -14 }
+  cop: { papar: false, saiz: 80, x: 0, y: -14 },
+  margin: { atas: 14, bawah: 18, kiri: 20, kanan: 20 }
 });
 
 /** Had kawalan (untuk UI & pengesahan). */
 export const HAD = {
-  lebar: [20, 100], saizLogo: [24, 160], saizTtd: [50, 260], saizCop: [30, 180], x: [-200, 200], y: [-120, 120]
+  lebar: [20, 100], saizLogo: [24, 160], saizTtd: [50, 260], saizCop: [30, 180], x: [-200, 200], y: [-120, 120],
+  marginAtasBawah: [5, 100], marginSisi: [5, 60]   // mm
 };
+
+/** Margin halaman dalam pt: [kiri, atas, kanan, bawah] (susunan pdfmake). */
+export function marginPt(lh) {
+  const m = (lh?.susunAtur || getSusunAtur(lh)).margin || SUSUN_LALAI.margin;
+  const pt = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d) * PT_PER_MM;
+  const L = SUSUN_LALAI.margin;
+  return [pt(m.kiri, L.kiri), pt(m.atas, L.atas), pt(m.kanan, L.kanan), pt(m.bawah, L.bawah)];
+}
+
+/** Lebar kandungan (pt) selepas margin kiri & kanan. */
+export function contentW(lh) {
+  const [l, , r] = marginPt(lh);
+  return PAGE_W - l - r;
+}
 
 /** Gabung tetapan tersimpan dengan lalai. */
 export function getSusunAtur(lh) {
@@ -79,32 +102,39 @@ const jajarKiri = (jajar, ruang, w) => (jajar === 'kanan' ? ruang - w : jajar ==
 
 /**
  * Geometri kepala surat.
- * Pulangkan { banner?: {url, w, h, penuh, left, top, x, y, ruang}, teks: bool, logo?: {url, w, h, jajar, x, y} }
+ * Pulangkan { latar?: {url, w, h, semua}, banner?: {url, w, h, penuh, left, x, y, ruang}, teks: bool,
+ *            logo?: {url, w, h, jajar, x, y}, cw: lebar kandungan }
  *  - banner.penuh: kedudukan mutlak dari bucu halaman (left/top), `ruang` = ruang yang dikhaskan dalam aliran.
  *  - banner biasa: dalam aliran, `left` = anjakan penjajaran dalam lebar kandungan.
  */
 export function geometriKepala(lh) {
   const s = lh.susunAtur || getSusunAtur(lh);
   const g = { teks: false };
-  if (lh.gambarKepala) {
+  const [, mAtas] = marginPt(lh);
+  const CW = contentW(lh);
+  if (lh.gambarKepala && s.kepala.mod === 'halaman') {
+    // Letterhead satu halaman A4: dilukis sebagai latar penuh halaman (diregang ke saiz A4).
+    g.latar = { url: lh.gambarKepala, w: PAGE_W, h: PAGE_H, semua: s.kepala.semuaHalaman !== false };
+  } else if (lh.gambarKepala) {
     const k = s.kepala;
-    const ruangLebar = k.penuh ? PAGE_W : CONTENT_W;
+    const ruangLebar = k.penuh ? PAGE_W : CW;
     const d = ukuran.get(lh.gambarKepala) || { w: 4, h: 1 };
     const w = ruangLebar * (Number(k.lebar) || 100) / 100;
     const h = w * d.h / d.w;
     g.banner = {
       url: lh.gambarKepala, w, h, penuh: !!k.penuh, x: Number(k.x) || 0, y: Number(k.y) || 0,
       left: jajarKiri(k.jajar, ruangLebar, w),
-      ruang: k.penuh ? Math.max(0, h + 8 - MARGIN[1]) : 0
+      ruang: k.penuh ? Math.max(0, h + 8 - mAtas) : 0
     };
   }
   const adaTeks = Boolean(lh.namaSyarikat || lh.alamat || lh.logo);
-  g.teks = adaTeks && !(g.banner && s.kepala.gantiTeks);
+  g.teks = adaTeks && !((g.banner || g.latar) && s.kepala.gantiTeks);
   if (g.teks && lh.logo) {
     const l = s.logo;
     const { w, h } = saizMuat(lh.logo, Number(l.saiz) || 62, Number(l.saiz) || 62);
     g.logo = { url: lh.logo, w, h, jajar: l.jajar || 'kiri', x: Number(l.x) || 0, y: Number(l.y) || 0 };
   }
+  g.cw = CW;
   return g;
 }
 

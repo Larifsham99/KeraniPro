@@ -349,39 +349,57 @@ const XY = [
   ['x', 'range', 'Anjak mendatar (pt) — negatif ke kiri', HAD.x],
   ['y', 'range', 'Anjak menegak (pt) — negatif ke atas', HAD.y]
 ];
-/** Kawalan kedudukan/saiz/papar setiap imej. Kunci = bahagian dalam susunAtur. */
+const isBanner = (v) => v.mod !== 'halaman';
+/**
+ * Kawalan kedudukan/saiz/papar setiap imej. Kunci = bahagian dalam susunAtur.
+ * Setiap kawalan: [nama, jenis, label, pilihan/had, bila?(nilaiBahagian) → papar kawalan ini].
+ */
 const KAWALAN = {
-  gambarKepala: { kunci: 'kepala', bawah: false,
-    help: 'Kepala surat siap reka (cth. imbasan atau rekaan Canva) yang dicetak di atas surat. Guna imej lebar (±2000px).',
+  gambarKepala: { kunci: 'kepala',
+    help: 'Banner: gambar di bahagian atas surat. Letterhead A4 penuh: reka bentuk satu halaman A4 (cth. dari Canva, '
+      + '2480×3508px) — teks surat ditindih di atasnya, jadi laras "Margin surat" supaya teks tidak kena kepala/kaki letterhead.',
     ctrl: [
+      ['mod', 'select', 'Jenis gambar', [['banner', 'Banner di bahagian atas surat'], ['halaman', 'Letterhead A4 penuh (teks ditindih)']]],
       ['papar', 'checkbox', 'Papar secara lalai dalam surat'],
+      ['semuaHalaman', 'checkbox', 'Ulang pada setiap halaman (bukan halaman pertama sahaja)', null, (v) => !isBanner(v)],
       ['gantiTeks', 'checkbox', 'Sembunyikan teks kepala surat (nama, alamat, logo) bila gambar ini dipapar'],
-      ['penuh', 'checkbox', 'Lebar penuh halaman (tepi ke tepi, dari bucu atas)'],
-      ['lebar', 'range', 'Lebar (%)', HAD.lebar],
-      ['jajar', 'select', 'Jajaran', JAJAR], ...XY] },
-  logo: { kunci: 'logo', bawah: false, help: 'Dipapar bersama teks kepala surat.',
+      ['penuh', 'checkbox', 'Lebar penuh halaman (tepi ke tepi, dari bucu atas)', null, isBanner],
+      ['lebar', 'range', 'Lebar (%)', HAD.lebar, isBanner],
+      ['jajar', 'select', 'Jajaran', JAJAR, isBanner],
+      ['x', 'range', XY[0][2], HAD.x, isBanner],
+      ['y', 'range', XY[1][2], HAD.y, isBanner]] },
+  logo: { kunci: 'logo', help: 'Dipapar bersama teks kepala surat.',
     ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizLogo],
       ['jajar', 'select', 'Kedudukan logo', JAJAR], ...XY] },
-  tandatangan: { kunci: 'tandatangan', bawah: true, help: 'Guna PNG berlatar telus.',
+  tandatangan: { kunci: 'tandatangan', help: 'Guna PNG berlatar telus.',
     ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Lebar maksimum (pt)', HAD.saizTtd], ...XY] },
-  cop: { kunci: 'cop', bawah: true, help: 'Guna PNG berlatar telus. Anjak ke kiri (X negatif) untuk bertindih dengan tandatangan.',
+  cop: { kunci: 'cop', help: 'Guna PNG berlatar telus. Anjak ke kiri (X negatif) untuk bertindih dengan tandatangan.',
     ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizCop], ...XY] }
 };
+const KAWALAN_MARGIN = [
+  ['atas', 'range', 'Atas (mm)', HAD.marginAtasBawah],
+  ['bawah', 'range', 'Bawah (mm)', HAD.marginAtasBawah],
+  ['kiri', 'range', 'Kiri (mm)', HAD.marginSisi],
+  ['kanan', 'range', 'Kanan (mm)', HAD.marginSisi]
+];
 
 const ks = { lh: null, susun: null };
+
+/** HTML satu kawalan susun atur (`kunci.name`). */
+function ctrlHtml(kunci, v, [name, type, label, opt, bila]) {
+  const id = `sr-sa-${kunci}-${name}`;
+  const attr = `id="${id}" data-susun="${kunci}.${name}"`;
+  const hidden = bila && !bila(v) ? ' hidden' : '';
+  if (type === 'checkbox') return `<label class="sr-check"${hidden}><input type="checkbox" ${attr}${v[name] ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+  if (type === 'select') return `<div class="sr-field"${hidden}><label class="sr-field__label" for="${id}">${esc(label)}</label>
+    <select ${attr}>${opt.map(([val, lab]) => `<option value="${val}"${v[name] === val ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
+  return `<div class="sr-field sr-range"${hidden}><label class="sr-field__label" for="${id}">${esc(label)} <output data-out="${kunci}.${name}">${v[name]}</output></label>
+    <input type="range" ${attr} min="${opt[0]}" max="${opt[1]}" step="1" value="${v[name]}"></div>`;
+}
 
 function kawalanHtml(f, lh) {
   const k = KAWALAN[f]; const v = ks.susun[k.kunci];
   const ada = Boolean(lh[f]);
-  const ctrl = k.ctrl.map(([name, type, label, opt]) => {
-    const id = `sr-sa-${k.kunci}-${name}`;
-    const attr = `id="${id}" data-susun="${k.kunci}.${name}"`;
-    if (type === 'checkbox') return `<label class="sr-check"><input type="checkbox" ${attr}${v[name] ? ' checked' : ''}><span>${esc(label)}</span></label>`;
-    if (type === 'select') return `<div class="sr-field"><label class="sr-field__label" for="${id}">${esc(label)}</label>
-      <select ${attr}>${opt.map(([val, lab]) => `<option value="${val}"${v[name] === val ? ' selected' : ''}>${lab}</option>`).join('')}</select></div>`;
-    return `<div class="sr-field sr-range"><label class="sr-field__label" for="${id}">${esc(label)} <output data-out="${k.kunci}.${name}">${v[name]}</output></label>
-      <input type="range" ${attr} min="${opt[0]}" max="${opt[1]}" step="1" value="${v[name]}"></div>`;
-  }).join('');
   return `<div class="sr-img-card" data-bahagian="${k.kunci}">
     <div class="sr-img-card__head">
       <div class="sr-img-slot__label">${IMG_LABEL[f]}</div>
@@ -394,10 +412,29 @@ function kawalanHtml(f, lh) {
     </div>
     <fieldset class="sr-img-card__ctrl"${ada ? '' : ' disabled'}>
       ${ada ? '' : '<small class="sr-field__help">Muat naik imej dahulu untuk melaras kedudukannya.</small>'}
-      ${ctrl}
+      ${k.ctrl.map((c) => ctrlHtml(k.kunci, v, c)).join('')}
       <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="${k.kunci}">Set semula kedudukan</button>
     </fieldset>
   </div>`;
+}
+
+function marginHtml() {
+  return `<div class="sr-img-card" data-bahagian="margin">
+    <div class="sr-img-slot__label">Margin surat</div>
+    <small class="sr-field__help">Jarak teks surat dari tepi kertas A4, untuk semua halaman. Garis biru putus-putus dalam
+      pratonton menunjukkan kawasan teks. Besarkan margin atas/bawah supaya teks tidak bertindih dengan kepala/kaki letterhead.</small>
+    <fieldset class="sr-img-card__ctrl">
+      ${KAWALAN_MARGIN.map((c) => ctrlHtml('margin', ks.susun.margin, c)).join('')}
+      <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="margin">Set semula margin</button>
+    </fieldset>
+  </div>`;
+}
+
+/** Render semua kad kawalan imej + margin dari keadaan semasa (ks). */
+function renderKawalan() {
+  const imej = IMG_ORDER.filter((f) => IMAGE_FIELDS.includes(f)).map((f) => kawalanHtml(f, ks.lh));
+  imej.splice(1, 0, marginHtml()); // margin selepas gambar kepala surat
+  $('#sr-lh-images').innerHTML = imej.join('');
 }
 
 async function renderKepalaSurat() {
@@ -409,7 +446,7 @@ async function renderKepalaSurat() {
     ${type === 'textarea'
       ? `<textarea id="sr-lh-${k}" name="${k}" rows="3">${esc(lh[k])}</textarea>`
       : `<input id="sr-lh-${k}" name="${k}" type="${type}" value="${esc(lh[k])}">`}</div>`).join('');
-  $('#sr-lh-images').innerHTML = IMG_ORDER.filter((f) => IMAGE_FIELDS.includes(f)).map((f) => kawalanHtml(f, lh)).join('');
+  renderKawalan();
   await refreshContohKS();
 }
 
@@ -432,7 +469,7 @@ async function refreshContohKS(fokus) {
     ttdNama: lh.namaPenandatangan || 'Nama Penandatangan', ttdJawatan: lh.jawatanPenandatangan || 'Jawatan'
   };
   const surat = await sediaSurat(kosong, data, 'ms', lh, 'SR/' + new Date().getFullYear() + '/001');
-  $('#sr-ks-page').innerHTML = renderHtml(surat.blocks, surat.lh);
+  $('#sr-ks-page').innerHTML = renderHtml(surat.blocks, surat.lh, { panduan: true });
   const wrap = $('#sr-ks-wrap'); const page = $('#sr-ks-page');
   const scale = Math.min(1, (wrap.clientWidth - 2) / page.offsetWidth);
   page.style.transform = `scale(${scale})`;
@@ -454,7 +491,8 @@ function onSusunInput(e) {
   ks.susun = { ...ks.susun, [kunci]: { ...ks.susun[kunci], [name]: val } };
   const out = $(`[data-out="${el.dataset.susun}"]`);
   if (out) out.textContent = val;
-  const bawah = kunci === 'tandatangan' || kunci === 'cop';
+  if (name === 'mod') renderKawalan(); // tunjuk/sorok kawalan ikut jenis gambar
+  const bawah = kunci === 'tandatangan' || kunci === 'cop' || (kunci === 'margin' && name === 'bawah');
   refreshContohKS(bawah ? 'bawah' : 'atas');
   simpanSusunSoon();
 }
@@ -560,8 +598,9 @@ function bind() {
     const reset = e.target.closest('[data-susun-reset]');
     if (reset) {
       const k = reset.dataset.susunReset;
-      const { papar } = ks.susun[k];
-      ks.susun = { ...ks.susun, [k]: { ...SUSUN_LALAI[k], papar } };
+      const kekal = k === 'kepala' ? { papar: ks.susun.kepala.papar, mod: ks.susun.kepala.mod }
+        : 'papar' in SUSUN_LALAI[k] ? { papar: ks.susun[k].papar } : {};
+      ks.susun = { ...ks.susun, [k]: { ...SUSUN_LALAI[k], ...kekal } };
       ks.lh = await saveLetterhead({ susunAtur: ks.susun });
       await renderKepalaSurat();
       return;

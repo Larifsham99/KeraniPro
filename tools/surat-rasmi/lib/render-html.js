@@ -4,7 +4,7 @@
  * Ukuran dalam `pt` supaya sepadan dengan PDF (lib/render-pdf.js).
  */
 import { esc, parseInline, lines } from './format.js';
-import { MARGIN, CONTENT_W, geometriKepala, geometriTtd } from './susun-atur.js';
+import { PAGE_W, PAGE_H, marginPt, geometriKepala, geometriTtd } from './susun-atur.js';
 
 /** Imej bersaiz tepat (pt) dengan anjakan relatif x/y — sepadan dengan relativePosition pdfmake. */
 function imgTag(url, w, h, { x = 0, y = 0, style = '', cls = '', alt = '' } = {}) {
@@ -27,11 +27,16 @@ function lineText(l) {
 export function renderLetterheadHtml(lh) {
   const g = geometriKepala(lh);
   let html = '';
+  if (g.latar) {
+    // Letterhead A4 penuh di belakang teks (kedudukan mutlak dari bucu halaman).
+    html += imgTag(g.latar.url, g.latar.w, g.latar.h, { cls: 'sr-doc__latar', alt: '',
+      style: 'position:absolute;left:0;top:0;z-index:-1;' });
+  }
   if (g.banner) {
     const b = g.banner;
     if (b.penuh) {
       html += imgTag(b.url, b.w, b.h, { cls: 'sr-doc__banner--penuh', alt: 'Kepala surat',
-        style: `position:absolute;left:${b.left + b.x - MARGIN[0]}pt;top:${b.y - MARGIN[1]}pt;` });
+        style: `position:absolute;left:${b.left + b.x}pt;top:${b.y}pt;` });
       if (b.ruang) html += `<div style="height:${b.ruang}pt"></div>`;
     } else {
       html += `<div class="sr-doc__banner">${imgTag(b.url, b.w, b.h, { x: b.x, y: b.y, alt: 'Kepala surat', style: `margin-left:${b.left}pt;` })}</div>`;
@@ -48,7 +53,7 @@ export function renderLetterheadHtml(lh) {
       ${hubungi ? `<div>${esc(hubungi)}</div>` : ''}
     </div>`;
   const logo = L ? imgTag(L.url, L.w, L.h, { x: L.x, y: L.y, cls: 'sr-doc__logo', alt: 'Logo',
-    style: jajar === 'tengah' ? `margin:0 0 4pt ${(CONTENT_W - L.w) / 2}pt;display:block;` : '' }) : '';
+    style: jajar === 'tengah' ? `margin:0 0 4pt ${(g.cw - L.w) / 2}pt;display:block;` : '' }) : '';
   return html + `<header class="sr-doc__lh sr-doc__lh--${jajar}">${jajar === 'kanan' ? text + logo : logo + text}</header>`;
 }
 
@@ -115,7 +120,15 @@ function blockHtml(b, lh) {
   }
 }
 
-/** Pulangkan HTML penuh satu halaman surat. Panggil `await sediakanImej(lh)` (susun-atur.js) dahulu. */
-export function renderHtml(blocks, lh) {
-  return `<article class="sr-doc">${renderLetterheadHtml(lh)}${blocks.filter(Boolean).map((b) => blockHtml(b, lh)).join('')}</article>`;
+/**
+ * Pulangkan HTML penuh satu halaman surat (saiz A4, margin ikut susunAtur.margin).
+ * Panggil `await sediakanImej(lh)` (susun-atur.js) dahulu.
+ * `panduan: true` lukis garis putus-putus di sempadan margin (untuk melaras margin).
+ */
+export function renderHtml(blocks, lh, { panduan = false } = {}) {
+  const [l, t, r, b] = marginPt(lh);
+  const guide = panduan
+    ? `<div class="sr-doc__panduan" style="left:${l}pt;top:${t}pt;width:${PAGE_W - l - r}pt;height:${PAGE_H - t - b}pt"></div>`
+    : '';
+  return `<article class="sr-doc" style="padding:${t}pt ${r}pt ${b}pt ${l}pt">${renderLetterheadHtml(lh)}${blocks.filter(Boolean).map((x) => blockHtml(x, lh)).join('')}${guide}</article>`;
 }
