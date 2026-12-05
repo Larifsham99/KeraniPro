@@ -9,6 +9,7 @@
   <link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
   <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="kp-header">
@@ -18,19 +19,17 @@
     </div>
   </header>
 
-  <main class="kp-main">
-    <!-- Modul ubat-pdf: kandungan akan dibina dalam sesi berasingan. Rujuk PROJECT.md. -->
-    <section class="kp-placeholder">
-      <div class="kp-placeholder__icon" aria-hidden="true">🩹</div>
-      <h2>Ubat PDF</h2>
-      <p>Diagnosis dan baiki fail PDF yang bermasalah.</p>
-      <p><span class="kp-badge">Coming soon</span></p>
-      <p><a class="kp-btn" href="../../index.html">Kembali ke menu</a></p>
-    </section>
+  <main class="kp-main up-main">
+    <p class="up-pengenalan">Untuk PDF yang <strong>bermasalah</strong> — tak boleh dibuka di sesetengah peranti, papar kosong
+      atau tulisan jadi pelik. Untuk gabung/pisah/mampat PDF biasa, guna <a href="../pdf-tools/index.html">Alat PDF</a>.</p>
+    <div id="up-app">
+      <noscript><p class="up-ralat">Ubat PDF memerlukan JavaScript.</p></noscript>
+    </div>
   </main>
 
-  <footer class="kp-footer">&copy; Mawar Ikhlas Digital</footer>
+  <footer class="kp-footer">&copy; Mawar Ikhlas Digital &middot; Fail diproses dalam peranti anda</footer>
 
+  <script type="module" src="app.js"></script>
   <script type="module" src="../../shared/pwa.js"></script>
 </body>
 </html>
