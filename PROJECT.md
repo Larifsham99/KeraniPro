@@ -80,14 +80,14 @@ Store baharu → tambah dalam `STORES` **dan** naikkan `DB_VERSION`.
 import { getLetterhead, saveLetterhead, setImage, getImage, fileToBase64 } from '../../shared/letterhead.js';
 const lh = await getLetterhead();   // { namaSyarikat, noPendaftaran, alamat, telefon, emel, laman,
                                     //   namaPenandatangan, jawatanPenandatangan,
-                                    //   gambarKepala, logo, cop, tandatangan, susunAtur }
+                                    //   gambarKepala, gambarSambungan, logo, cop, tandatangan, susunAtur }
 await saveLetterhead({ namaSyarikat: 'ABC Sdn Bhd' });           // gabung separa
-await setImage('logo', await fileToBase64(file));                 // 'gambarKepala' | 'logo' | 'cop' | 'tandatangan'
+await setImage('logo', await fileToBase64(file));                 // 'gambarKepala' | 'gambarSambungan' | 'logo' | 'cop' | 'tandatangan'
 ```
 Pintasan: `getLogo/setLogo`, `getCop/setCop`, `getTandatangan/setTandatangan`, `getGambarKepala/setGambarKepala`,
 `getCompanyName/setCompanyName`, `removeImage`. Imej = data URL base64.
-`gambarKepala` = kepala surat siap reka (banner, pilihan). `susunAtur` = kedudukan/saiz/papar lalai setiap imej
-(`{ kepala, logo, tandatangan, cop }`, null = lalai) — skema & pengiraan dalam `tools/surat-rasmi/lib/susun-atur.js`;
+`gambarKepala` = kepala surat siap reka (banner, pilihan). `gambarSambungan` = letterhead A4 untuk muka surat 2+ (pilihan).
+`susunAtur` = kedudukan/saiz/papar lalai setiap imej (`{ kepala, logo, tandatangan, cop, margin, halaman2 }`, null = lalai) — skema & pengiraan dalam `tools/surat-rasmi/lib/susun-atur.js`;
 modul lain (invois, sijil) boleh guna semula fail itu supaya imej diletak di tempat yang sama.
 
 ## Modul: Surat Rasmi (`tools/surat-rasmi`)
@@ -103,8 +103,9 @@ tools/surat-rasmi/
 │   ├── render-html.js  Model blok → HTML pratonton (unit pt, fon sama dengan PDF)
 │   ├── render-pdf.js   Model blok → pdfmake → PDF A4 (fon Arimo dibenamkan)
 │   ├── rujukan.js      Nombor rujukan KOD/TAHUN/NNN (auto-increment)
-│   ├── susun-atur.js   Kedudukan/saiz/papar imej (banner, logo, tandatangan, cop) — geometri dikongsi HTML & PDF
+│   ├── susun-atur.js   Kedudukan/saiz/papar imej, margin, halaman 2+ — geometri dikongsi HTML & PDF
 │   └── format.js       Tarikh/masa BM & EN, RM, **tebal**
+├── tests/              node --test (halaman 2+, pemisah muka surat)
 └── vendor/             pdfmake 0.2.x (MIT) + fon Arimo subset Latin (OFL) — offline
 ```
 
@@ -114,14 +115,19 @@ tools/surat-rasmi/
 - **Storan:** surat dalam store `surat-rasmi` (`{ templat, bahasa, data, rujukan, rujukanAuto, tajuk, status: 'draf'|'dijana' }`).
   Pembilang rujukan dalam store `tetapan`, id `surat-rasmi:rujukan:<KOD>:<TAHUN>`; kod terakhir per templat: `surat-rasmi:kod:<templat>`.
   Nombor diambil hanya bila simpan/jana PDF (pratonton hanya "intip").
-- **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul),
-  dengan kawalan kedudukan (anjakan X/Y dalam pt), saiz, jajaran dan "papar secara lalai" untuk setiap imej + pratonton langsung.
+- **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul).
+  Disusun ikut bahagian (`BAHAGIAN` dalam `app.js`: maklumat, kepala, halaman2, margin, logo, tandatangan, cop) — setiap
+  bahagian `<details>` dengan status ringkas, cip navigasi melekat, dan klik pada pratonton (elemen `data-ks="<bahagian>"`)
+  membuka bahagian berkaitan. Pautan terus: `#/kepala-surat/<bahagian>`. Pratonton contoh 2 muka surat.
   Gambar kepala surat ada 2 mod (`susunAtur.kepala.mod`): `banner` (di atas surat; boleh lebar penuh halaman) dan
-  `halaman` (letterhead A4 penuh sebagai latar, teks ditindih; pilihan ulang setiap halaman). Kedua-dua mod boleh
-  menggantikan teks kepala surat.
-- **Margin surat:** `susunAtur.margin` = `{ atas, bawah, kiri, kanan }` dalam **mm** (lalai 14/18/20/20), dipakai pada
-  semua halaman PDF dan pratonton (`marginPt(lh)`, `contentW(lh)` dalam `lib/susun-atur.js`). Pratonton tab Kepala Surat
-  melukis garis panduan margin.
+  `halaman` (letterhead A4 penuh sebagai latar, teks ditindih). Kedua-dua mod boleh menggantikan teks kepala surat.
+- **Margin surat:** `susunAtur.margin` = `{ atas, bawah, kiri, kanan }` dalam **mm** (lalai 14/18/20/20); `atas` untuk
+  halaman 1 sahaja (`marginPt(lh)`, `contentW(lh)` dalam `lib/susun-atur.js`). Pratonton tab Kepala Surat melukis garis panduan.
+- **Muka surat 2+:** `susunAtur.halaman2 = { letterhead: 'sama'|'lain'|'tiada', atas: mm }` (null = lalai; rekod lama ikut
+  `kepala.semuaHalaman`). `halaman2(lh)` beri nilai berkesan, `latarHalaman2(lh)` beri imej latar. `lain` guna
+  `gambarSambungan`. pdfmake hanya ada satu margin halaman → PDF guna margin atas halaman 2 dan anjak kandungan halaman 1
+  dengan ruang (boleh negatif) di awal. Per surat: medan `letterheadHalaman2` ('' = ikut tetapan).
+  Baris `---` dalam textarea perenggan (`dariTeks`) = blok `pagebreak`; pratonton memaparkan satu `<article>` setiap muka surat.
 - **Papar/sorok imej per surat:** medan `sertaGambarKepala`, `sertaLogo`, `sertaTandatangan`, `sertaCop` dalam data surat
   (lalai ikut `susunAtur.*.papar`). `lhUntukSurat(lh, data)` menghasilkan kepala surat "berkesan" yang dihantar ke templat & renderer.
 - **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs` (lihat "Terbit & kemas kini automatik").

@@ -3,7 +3,7 @@
  * Aset kepala surat yang digunakan semula oleh semua modul (surat, invois, sijil, dll).
  * Disimpan dalam store `letterhead` (IndexedDB) melalui shared/storage.js.
  *
- * Imej (gambarKepala, logo, cop, tandatangan) disimpan sebagai data URL base64, cth "data:image/png;base64,...".
+ * Imej (gambarKepala, gambarSambungan, logo, cop, tandatangan) disimpan sebagai data URL base64, cth "data:image/png;base64,...".
  *
  * Penggunaan:
  *   import { getLetterhead, saveLetterhead, setImage, fileToBase64 } from '../../shared/letterhead.js';
@@ -17,7 +17,7 @@ const STORE = 'letterhead';
 const DEFAULT_ID = 'default';
 
 /** Jenis imej yang dibenarkan. */
-export const IMAGE_FIELDS = ['gambarKepala', 'logo', 'cop', 'tandatangan'];
+export const IMAGE_FIELDS = ['gambarKepala', 'gambarSambungan', 'logo', 'cop', 'tandatangan'];
 
 /** Struktur lalai kepala surat. */
 export const EMPTY_LETTERHEAD = Object.freeze({
@@ -31,6 +31,7 @@ export const EMPTY_LETTERHEAD = Object.freeze({
   namaPenandatangan: '',
   jawatanPenandatangan: '',
   gambarKepala: null, // data URL base64 — gambar kepala surat penuh (banner), pilihan
+  gambarSambungan: null, // data URL base64 — letterhead muka surat 2 dan seterusnya (A4 penuh), pilihan
   logo: null,        // data URL base64
   cop: null,         // data URL base64
   tandatangan: null, // data URL base64
@@ -65,7 +66,7 @@ function assertImageField(field) {
   }
 }
 
-/** Ambil imej (data URL base64) — 'gambarKepala' | 'logo' | 'cop' | 'tandatangan'. */
+/** Ambil imej (data URL base64) — 'gambarKepala' | 'gambarSambungan' | 'logo' | 'cop' | 'tandatangan'. */
 export async function getImage(field, id = DEFAULT_ID) {
   assertImageField(field);
   return (await getLetterhead(id))[field];

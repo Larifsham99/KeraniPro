@@ -123,8 +123,22 @@ export function blokPerenggan(items, ctx, { bernombor = ctx.lang === 'ms', mula 
   return out;
 }
 
-/** Perenggan dari textarea (dipisah baris kosong). */
-export const dariTeks = (teks) => paragraphs(teks);
+/** Baris yang hanya mengandungi `---` (3 sengkang atau lebih) dalam textarea = mula muka surat baharu. */
+export const PEMISAH_HALAMAN = /^[ \t]*-{3,}[ \t]*$/m;
+
+/**
+ * Perenggan dari textarea (dipisah baris kosong). Baris `---` menghasilkan blok `pagebreak`
+ * (kandungan selepasnya bermula di muka surat baharu).
+ */
+export function dariTeks(teks) {
+  const bahagian = String(teks || '').replace(/\r/g, '').split(new RegExp(PEMISAH_HALAMAN.source, 'm'));
+  const out = [];
+  bahagian.forEach((b, i) => {
+    if (i > 0 && out.length) out.push({ t: 'pagebreak' });
+    out.push(...paragraphs(b));
+  });
+  return out;
+}
 
 /** Lampiran & s.k. */
 export function blokLampiranSk(d, ctx) {

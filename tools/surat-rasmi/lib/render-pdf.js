@@ -7,7 +7,7 @@
  * pdfmake dimuat secara malas (lazy) dari vendor/pdfmake.min.js — berfungsi offline.
  */
 import { parseInline, lines } from './format.js';
-import { marginPt, contentW, geometriKepala, geometriTtd, sediakanImej } from './susun-atur.js';
+import { marginPt, contentW, geometriKepala, geometriTtd, sediakanImej, latarHalaman2, atasHalaman2Pt } from './susun-atur.js';
 
 const BASE = new URL('../vendor/', import.meta.url).href;
 
@@ -65,6 +65,8 @@ function imgNode(norm, w, h, extra = {}) {
   return norm.svg ? { svg: norm.svg, width: w, height: h, ...extra } : { image: norm.image, width: w, height: h, ...extra };
 }
 const rel = (x, y) => (x || y ? { relativePosition: { x, y } } : {});
+/** Ruang menegak tepat `h` pt (boleh negatif). Nod `text: ''` tidak sesuai kerana ia mengambil satu baris. */
+const ruangTepat = (h) => ({ canvas: [], margin: [0, h, 0, 0] });
 
 /* --------------------------------------------------------------- teks */
 
@@ -88,20 +90,20 @@ const TABLE_LAYOUT = {
 
 /* --------------------------------------------------------------- blok */
 
-/** Kepala surat: gambar kepala (banner) + teks/logo. Pulangkan { content, background }. */
+/** Kepala surat halaman 1: gambar kepala (banner) + teks/logo. Pulangkan { content, background }. */
 function letterhead(lh, imgs) {
   const g = geometriKepala(lh);
   const content = [];
   let background = null;
   if (g.latar) {
     const n = imgs.get(g.latar.url);
-    if (n) background = { node: imgNode(n, g.latar.w, g.latar.h, { absolutePosition: { x: 0, y: 0 } }), semua: g.latar.semua };
+    if (n) background = imgNode(n, g.latar.w, g.latar.h, { absolutePosition: { x: 0, y: 0 } });
   }
   if (g.banner) {
     const b = g.banner; const n = imgs.get(b.url);
     if (n && b.penuh) {
-      background = { node: imgNode(n, b.w, b.h, { absolutePosition: { x: b.left + b.x, y: b.y } }), semua: false };
-      if (b.ruang) content.push({ text: '', margin: [0, b.ruang, 0, 0] });
+      background = imgNode(n, b.w, b.h, { absolutePosition: { x: b.left + b.x, y: b.y } });
+      if (b.ruang) content.push(ruangTepat(b.ruang));
     } else if (n) {
       content.push(imgNode(n, b.w, b.h, { margin: [b.left, 0, 0, 8], ...rel(b.x, b.y) }));
     }
@@ -207,7 +209,7 @@ function blockNode(b, imgs, lh) {
 
 /** Kumpul semua imej yang digunakan dan normalkan (async). */
 async function prepareImages(blocks, lh) {
-  const urls = new Set([lh.logo, lh.gambarKepala]);
+  const urls = new Set([lh.logo, lh.gambarKepala, lh.gambarSambungan]);
   const visit = (b) => {
     if (b?.t === 'sign') { urls.add(b.image); urls.add(b.cop); }
     if (b?.t === 'signRow') b.items.forEach(visit);
@@ -223,17 +225,27 @@ async function prepareImages(blocks, lh) {
 export async function buildDocDefinition(blocks, lh, { title = 'Surat' } = {}) {
   const [imgs] = await Promise.all([prepareImages(blocks, lh), sediakanImej(lh)]);
   const kepala = letterhead(lh, imgs);
+  // Latar halaman 2+ (sama / letterhead lain / tiada).
+  const l2 = latarHalaman2(lh);
+  const n2 = l2 && imgs.get(l2.url);
+  const latar2 = n2 ? imgNode(n2, l2.w, l2.h, { absolutePosition: { x: l2.left, y: l2.top } }) : null;
+  // pdfmake hanya ada satu margin halaman → guna margin atas halaman 2, dan anjak kandungan halaman 1
+  // dengan beza margin (positif = turun, negatif = naik).
+  const [mKiri, atas1, mKanan, mBawah] = marginPt(lh);
+  const atas2 = atasHalaman2Pt(lh);
+  const anjak = atas1 - atas2;
   return {
     pageSize: 'A4',
-    pageMargins: marginPt(lh),
+    pageMargins: [mKiri, atas2, mKanan, mBawah],
     info: { title, creator: 'KeraniPro', producer: 'KeraniPro (pdfmake)' },
     defaultStyle: { font: 'Arimo', fontSize: 11, lineHeight: 1.2 },
     content: [
+      ...(Math.abs(anjak) > 0.01 ? [ruangTepat(anjak)] : []),
       ...kepala.content,
       ...blocks.filter(Boolean).map((b) => blockNode(b, imgs, lh)).filter(Boolean)
     ],
-    background: kepala.background
-      ? (page) => (kepala.background.semua || page === 1 ? kepala.background.node : null)
+    background: kepala.background || latar2
+      ? (page) => (page === 1 ? kepala.background : latar2) || null
       : undefined,
     footer: (page, count) => (count > 1 ? { text: `${page} / ${count}`, alignment: 'center', fontSize: 8, color: '#666', margin: [0, 20, 0, 0] } : null)
   };
