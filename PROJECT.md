@@ -56,7 +56,7 @@ Screen") dan dibuka tanpa internet.
 | Shell PWA (menu, manifest, SW, storage, letterhead) | `/` & `/shared` | ✅ Siap |
 | Surat Rasmi | `tools/surat-rasmi` | ✅ Siap |
 | Invois | `tools/invois` | ✅ Siap |
-| Alat PDF | `tools/pdf-tools` | ⏳ Belum dibina |
+| Alat PDF | `tools/pdf-tools` | ✅ Siap |
 | Ubat PDF | `tools/ubat-pdf` | ⏳ Belum dibina |
 | Sijil | `tools/sijil` | ⏳ Belum dibina |
 
@@ -122,6 +122,30 @@ tools/surat-rasmi/
   (pembilang ikut tahun, nombor diperuntuk semasa simpan pertama), `invois-pelanggan`, `invois-lalai`.
 - Tab Tetapan modul ini menulis kepala surat kongsi melalui `shared/letterhead.js`.
 - **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs`.
+
+## Modul Alat PDF (`tools/pdf-tools`)
+
+Untuk PDF **normal** (boleh dibuka). PDF rosak → modul Ubat PDF. Semua proses dalam pelayar — tiada fail dihantar ke server.
+
+```
+tools/pdf-tools/
+├── index.html, style.css (prefix pt-), app.js   Penghala hash: # (menu) #gabung #pisah #susun #putar #gambar #mampat #tandatangan #watermark
+├── views/<id>.js       Satu fail setiap sub-alat, eksport mount(bekas) → fungsi bersih. _asas.js = kerangka kongsi
+│                       (muat naik → pratonton → tindakan → Proses + kemajuan → muat turun)
+├── lib/ops.js          Operasi pdf-lib (gabung, pisah, susun, putar, gambarKePdf, letakImej, tambahWatermark, mampatImejPdf) — tiada DOM
+├── lib/render.js       pdf.js: render halaman + thumbnail malas (IntersectionObserver, satu demi satu)
+├── lib/ui.js           Zon muat naik, amaran fail >20MB, kemajuan, kad hasil/ZIP, susun seret (pointer — sentuh OK), sejarah
+├── lib/halaman.js      Logik tulen: julat halaman "1-3, 5", saiz fail, nama fail hasil
+├── lib/geometri.js     Koordinat visual ↔ PDF (ambil kira /Rotate & CropBox), grid gambar
+├── lib/zip.js          Penulis ZIP "store" ringkas (tiada kebergantungan)
+├── vendor/             pdf-lib 1.17.1 (ESM, MIT) + pdf.js 4.10.38 legacy (Apache-2.0) — offline
+└── tests/              node --test tools/pdf-tools/tests/*.test.mjs
+```
+
+- **Tandatangan/cop & tera air** ambil imej dari `shared/letterhead.js` (tandatangan/cop; logo/cop untuk tera air); imej baharu boleh disimpan semula ke kepala surat.
+- **Mampat:** kod semula imej JPEG/Flate (8-bit RGB/Gray) melalui kanvas, ganti hanya jika lebih kecil; mod "rasterkan" render setiap halaman jadi JPEG.
+- **Storan:** store `pdf-tools` hanya simpan rekod sejarah (`jenis: 'sejarah'`, metadata — maks 30), **bukan** kandungan fail.
+- Tambah sub-alat baharu: cipta `views/<id>.js` + daftar dalam `ALAT` (`app.js`).
 
 ## Konvensyen kod
 
