@@ -79,12 +79,16 @@ Store baharu → tambah dalam `STORES` **dan** naikkan `DB_VERSION`.
 ```js
 import { getLetterhead, saveLetterhead, setImage, getImage, fileToBase64 } from '../../shared/letterhead.js';
 const lh = await getLetterhead();   // { namaSyarikat, noPendaftaran, alamat, telefon, emel, laman,
-                                    //   namaPenandatangan, jawatanPenandatangan, logo, cop, tandatangan }
+                                    //   namaPenandatangan, jawatanPenandatangan,
+                                    //   gambarKepala, logo, cop, tandatangan, susunAtur }
 await saveLetterhead({ namaSyarikat: 'ABC Sdn Bhd' });           // gabung separa
-await setImage('logo', await fileToBase64(file));                 // 'logo' | 'cop' | 'tandatangan'
+await setImage('logo', await fileToBase64(file));                 // 'gambarKepala' | 'logo' | 'cop' | 'tandatangan'
 ```
-Pintasan: `getLogo/setLogo`, `getCop/setCop`, `getTandatangan/setTandatangan`,
+Pintasan: `getLogo/setLogo`, `getCop/setCop`, `getTandatangan/setTandatangan`, `getGambarKepala/setGambarKepala`,
 `getCompanyName/setCompanyName`, `removeImage`. Imej = data URL base64.
+`gambarKepala` = kepala surat siap reka (banner, pilihan). `susunAtur` = kedudukan/saiz/papar lalai setiap imej
+(`{ kepala, logo, tandatangan, cop }`, null = lalai) — skema & pengiraan dalam `tools/surat-rasmi/lib/susun-atur.js`;
+modul lain (invois, sijil) boleh guna semula fail itu supaya imej diletak di tempat yang sama.
 
 ## Modul: Surat Rasmi (`tools/surat-rasmi`)
 
@@ -99,6 +103,7 @@ tools/surat-rasmi/
 │   ├── render-html.js  Model blok → HTML pratonton (unit pt, fon sama dengan PDF)
 │   ├── render-pdf.js   Model blok → pdfmake → PDF A4 (fon Arimo dibenamkan)
 │   ├── rujukan.js      Nombor rujukan KOD/TAHUN/NNN (auto-increment)
+│   ├── susun-atur.js   Kedudukan/saiz/papar imej (banner, logo, tandatangan, cop) — geometri dikongsi HTML & PDF
 │   └── format.js       Tarikh/masa BM & EN, RM, **tebal**
 └── vendor/             pdfmake 0.2.x (MIT) + fon Arimo subset Latin (OFL) — offline
 ```
@@ -109,7 +114,11 @@ tools/surat-rasmi/
 - **Storan:** surat dalam store `surat-rasmi` (`{ templat, bahasa, data, rujukan, rujukanAuto, tajuk, status: 'draf'|'dijana' }`).
   Pembilang rujukan dalam store `tetapan`, id `surat-rasmi:rujukan:<KOD>:<TAHUN>`; kod terakhir per templat: `surat-rasmi:kod:<templat>`.
   Nombor diambil hanya bila simpan/jana PDF (pratonton hanya "intip").
-- **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul).
+- **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul),
+  dengan kawalan kedudukan (anjakan X/Y dalam pt), saiz, jajaran dan "papar secara lalai" untuk setiap imej + pratonton langsung.
+  Gambar kepala surat boleh lebar penuh halaman (tepi ke tepi) dan boleh menggantikan teks kepala surat.
+- **Papar/sorok imej per surat:** medan `sertaGambarKepala`, `sertaLogo`, `sertaTandatangan`, `sertaCop` dalam data surat
+  (lalai ikut `susunAtur.*.papar`). `lhUntukSurat(lh, data)` menghasilkan kepala surat "berkesan" yang dihantar ke templat & renderer.
 - **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs` (lihat "Terbit & kemas kini automatik").
 
 ## Modul Invois (`tools/invois`)

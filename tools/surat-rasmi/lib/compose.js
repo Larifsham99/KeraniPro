@@ -156,8 +156,10 @@ export function blokTandatangan(ctx, { label, penutup = true, nama, jawatan, org
     t: 'sign',
     closing: penutup ? [f.sekian] : [],
     label: label ?? f.yangBenar,
-    image: d.sertaTandatangan !== false ? ctx.lh.tandatangan : null,
-    cop: d.sertaCop ? ctx.lh.cop : null,
+    // ctx.lh ialah kepala surat "berkesan" (lib/susun-atur.js → lhUntukSurat): imej yang
+    // pengguna pilih untuk tidak dipapar sudah ditukar kepada null.
+    image: ctx.lh.tandatangan || null,
+    cop: ctx.lh.cop || null,
     nama: nama ?? d.ttdNama ?? '',
     jawatan: jawatan ?? d.ttdJawatan ?? '',
     organisasi: organisasi ?? (d.ttdSertaOrganisasi !== false ? ctx.lh.namaSyarikat : '')

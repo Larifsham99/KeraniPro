@@ -7,7 +7,7 @@
  * hash kandungan fail — bila mana-mana fail berubah, versi berubah dan pengguna dapat kemas kini.
  */
 // PRECACHE:START
-const CACHE_VERSION = '88bc4024dc0a';
+const CACHE_VERSION = '9e47e9bee9e7';
 const SHELL = [
   './',
   './icons/apple-touch-icon.png',
@@ -58,6 +58,7 @@ const SHELL = [
   './tools/surat-rasmi/lib/render-html.js',
   './tools/surat-rasmi/lib/render-pdf.js',
   './tools/surat-rasmi/lib/rujukan.js',
+  './tools/surat-rasmi/lib/susun-atur.js',
   './tools/surat-rasmi/style.css',
   './tools/surat-rasmi/templates/index.js',
   './tools/surat-rasmi/templates/jemputan.js',
