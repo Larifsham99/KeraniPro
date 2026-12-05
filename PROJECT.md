@@ -36,7 +36,7 @@ Screen") dan dibuka tanpa internet.
 │   └── styles.css        Gaya kongsi + pemboleh ubah warna
 ├── tools/
 │   ├── surat-rasmi/      index.html (placeholder)
-│   ├── invois/           index.html (placeholder)
+│   ├── invois/           index.html, app.js, kira.js, pdf.js, style.css, vendor/ (pdfmake), tests/
 │   ├── pdf-tools/        index.html (placeholder)
 │   ├── ubat-pdf/         index.html (placeholder)
 │   └── sijil/            index.html (placeholder)
@@ -49,7 +49,7 @@ Screen") dan dibuka tanpa internet.
 |---|---|---|
 | Shell PWA (menu, manifest, SW, storage, letterhead) | `/` & `/shared` | ✅ Siap |
 | Surat Rasmi | `tools/surat-rasmi` | ⏳ Belum dibina |
-| Invois | `tools/invois` | ⏳ Belum dibina |
+| Invois | `tools/invois` | ✅ Siap |
 | Alat PDF | `tools/pdf-tools` | ⏳ Belum dibina |
 | Ubat PDF | `tools/ubat-pdf` | ⏳ Belum dibina |
 | Sijil | `tools/sijil` | ⏳ Belum dibina |
@@ -79,6 +79,17 @@ await setImage('logo', await fileToBase64(file));                 // 'logo' | 'c
 ```
 Pintasan: `getLogo/setLogo`, `getCop/setCop`, `getTandatangan/setTandatangan`,
 `getCompanyName/setCompanyName`, `removeImage`. Imej = data URL base64.
+
+## Modul Invois (`tools/invois`)
+
+- `kira.js` — logik tulen (tiada DOM): pengiraan dalam sen, jumlah dalam perkataan BM, format, no. telefon wa.me.
+  Ujian: `node --test tools/invois/tests/kira.test.mjs`.
+- `pdf.js` — pdfmake (salinan tempatan `vendor/`, fon Roboto dibenamkan via `vfs_fonts.js`), dimuat secara malas.
+- `app.js` — UI berasaskan hash: `#baharu`, `#edit/<id>`, `#salin/<id>`, `#lihat/<id>`, `#senarai`, `#tetapan`.
+- Storan: store `invois` (id = `INV-TAHUN-0001`, `jenis: 'invois'`); store `tetapan` → `invois-kiraan`
+  (pembilang ikut tahun, nombor diperuntuk semasa simpan pertama), `invois-pelanggan`, `invois-lalai`.
+- Tab Tetapan modul ini menulis kepala surat kongsi melalui `shared/letterhead.js`.
+- Fail modul belum disenaraikan dalam `SHELL` service worker; ia dicache semasa lawatan pertama (runtime cache).
 
 ## Konvensyen kod
 
