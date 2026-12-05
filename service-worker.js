@@ -7,7 +7,7 @@
  * hash kandungan fail — bila mana-mana fail berubah, versi berubah dan pengguna dapat kemas kini.
  */
 // PRECACHE:START
-const CACHE_VERSION = '53e7298b41e3';
+const CACHE_VERSION = 'f6b8fdfd15d8';
 const SHELL = [
   './',
   './icons/apple-touch-icon.png',
@@ -28,7 +28,27 @@ const SHELL = [
   './tools/invois/style.css',
   './tools/invois/vendor/pdfmake.min.js',
   './tools/invois/vendor/vfs_fonts.js',
+  './tools/pdf-tools/app.js',
   './tools/pdf-tools/index.html',
+  './tools/pdf-tools/lib/geometri.js',
+  './tools/pdf-tools/lib/halaman.js',
+  './tools/pdf-tools/lib/ops.js',
+  './tools/pdf-tools/lib/render.js',
+  './tools/pdf-tools/lib/ui.js',
+  './tools/pdf-tools/lib/zip.js',
+  './tools/pdf-tools/style.css',
+  './tools/pdf-tools/vendor/pdf-lib.esm.min.js',
+  './tools/pdf-tools/vendor/pdf.min.mjs',
+  './tools/pdf-tools/vendor/pdf.worker.min.mjs',
+  './tools/pdf-tools/views/_asas.js',
+  './tools/pdf-tools/views/gabung.js',
+  './tools/pdf-tools/views/gambar.js',
+  './tools/pdf-tools/views/mampat.js',
+  './tools/pdf-tools/views/pisah.js',
+  './tools/pdf-tools/views/putar.js',
+  './tools/pdf-tools/views/susun.js',
+  './tools/pdf-tools/views/tandatangan.js',
+  './tools/pdf-tools/views/watermark.js',
   './tools/sijil/index.html',
   './tools/surat-rasmi/app.js',
   './tools/surat-rasmi/index.html',
