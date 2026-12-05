@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Alat PDF — KeraniPro</title>
+  <meta name="theme-color" content="#7a1f3d">
+  <link rel="manifest" href="../../manifest.json">
+  <link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../../shared/styles.css">
+</head>
+<body>
+  <header class="kp-header">
+    <div class="kp-header__inner">
+      <a class="kp-header__back" href="../../index.html">&larr; Menu</a>
+      <h1 class="kp-header__title">Alat PDF</h1>
+    </div>
+  </header>
+
+  <main class="kp-main">
+    <!-- Modul pdf-tools: kandungan akan dibina dalam sesi berasingan. Rujuk PROJECT.md. -->
+    <section class="kp-placeholder">
+      <div class="kp-placeholder__icon" aria-hidden="true">📄</div>
+      <h2>Alat PDF</h2>
+      <p>Gabung, pisah, susun semula dan tandatangan fail PDF.</p>
+      <p><span class="kp-badge">Coming soon</span></p>
+      <p><a class="kp-btn" href="../../index.html">Kembali ke menu</a></p>
+    </section>
+  </main>
+
+  <footer class="kp-footer">&copy; Mawar Ikhlas Digital</footer>
+
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../service-worker.js', { scope: '../../' }).catch(function () {});
+  </script>
+</body>
+</html>

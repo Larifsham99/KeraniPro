@@ -1,0 +1,7 @@
+# Cloudflare Pages & Netlify: pastikan service worker & manifest sentiasa segar
+/service-worker.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.json
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json

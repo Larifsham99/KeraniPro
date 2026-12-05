@@ -1,0 +1,85 @@
+/* KeraniPro — gaya kongsi semua modul.
+   Konvensyen: pemboleh ubah CSS di :root, kelas gaya BEM ringkas (blok__elemen--ubahsuai). */
+:root {
+  --kp-primary: #7a1f3d;
+  --kp-primary-dark: #5c1530;
+  --kp-accent: #d4a24c;
+  --kp-bg: #fdf6f0;
+  --kp-surface: #ffffff;
+  --kp-text: #2a1a20;
+  --kp-muted: #7b6b70;
+  --kp-border: #ead9d0;
+  --kp-radius: 14px;
+  --kp-shadow: 0 1px 2px rgba(42, 26, 32, .06), 0 4px 16px rgba(42, 26, 32, .06);
+  --kp-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--kp-font);
+  background: var(--kp-bg);
+  color: var(--kp-text);
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a { color: var(--kp-primary); }
+
+.kp-header {
+  background: var(--kp-primary);
+  color: #fff;
+  padding: 1.25rem 1rem;
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+}
+.kp-header__inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: .75rem; }
+.kp-header__logo { width: 40px; height: 40px; border-radius: 10px; background: #fff; }
+.kp-header__title { margin: 0; font-size: 1.5rem; letter-spacing: .01em; }
+.kp-header__sub { margin: 0; font-size: .85rem; opacity: .85; }
+.kp-header__back { color: #fff; text-decoration: none; font-size: .9rem; opacity: .9; }
+
+.kp-main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem; }
+.kp-main__intro { margin: 0 0 1rem; color: var(--kp-muted); }
+
+.kp-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.kp-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+  padding: 1.5rem 1rem; min-height: 150px;
+  background: var(--kp-surface); border: 1px solid var(--kp-border); border-radius: var(--kp-radius);
+  box-shadow: var(--kp-shadow);
+  text-decoration: none; color: var(--kp-text); text-align: center;
+  transition: transform .15s ease, border-color .15s ease;
+}
+.kp-card:hover, .kp-card:focus-visible { transform: translateY(-2px); border-color: var(--kp-primary); outline: none; }
+.kp-card__icon { font-size: 2.25rem; line-height: 1; }
+.kp-card__name { font-weight: 600; }
+.kp-card__desc { font-size: .8rem; color: var(--kp-muted); }
+
+.kp-placeholder {
+  background: var(--kp-surface); border: 1px dashed var(--kp-border); border-radius: var(--kp-radius);
+  padding: 2.5rem 1rem; text-align: center;
+}
+.kp-placeholder__icon { font-size: 3rem; }
+.kp-badge {
+  display: inline-block; padding: .2rem .6rem; border-radius: 999px;
+  background: var(--kp-accent); color: #2a1a20; font-size: .75rem; font-weight: 600;
+}
+
+.kp-btn {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .6rem 1rem; border-radius: 10px; border: 0; cursor: pointer;
+  background: var(--kp-primary); color: #fff; font: inherit; text-decoration: none;
+}
+.kp-btn:hover { background: var(--kp-primary-dark); }
+
+.kp-status { font-size: .8rem; color: var(--kp-muted); }
+.kp-footer {
+  text-align: center; padding: 1rem; font-size: .8rem; color: var(--kp-muted);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}

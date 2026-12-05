@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KeraniPro</title>
+  <meta name="description" content="KeraniPro — alat pejabat untuk kerani: surat rasmi, invois, alat PDF, ubat PDF dan sijil.">
+  <meta name="theme-color" content="#7a1f3d">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="KeraniPro">
+  <link rel="stylesheet" href="shared/styles.css">
+</head>
+<body>
+  <header class="kp-header">
+    <div class="kp-header__inner">
+      <img class="kp-header__logo" src="icons/icon.svg" alt="" width="40" height="40">
+      <div>
+        <h1 class="kp-header__title">KeraniPro</h1>
+        <p class="kp-header__sub">oleh Mawar Ikhlas Digital</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="kp-main">
+    <p class="kp-main__intro">Pilih alat yang anda perlukan:</p>
+    <ul class="kp-grid">
+      <li><a class="kp-card" href="tools/surat-rasmi/index.html">
+        <span class="kp-card__icon" aria-hidden="true">✉️</span>
+        <span class="kp-card__name">Surat Rasmi</span>
+        <span class="kp-card__desc">Jana surat dengan kepala surat</span>
+      </a></li>
+      <li><a class="kp-card" href="tools/invois/index.html">
+        <span class="kp-card__icon" aria-hidden="true">🧾</span>
+        <span class="kp-card__name">Invois</span>
+        <span class="kp-card__desc">Invois &amp; sebut harga</span>
+      </a></li>
+      <li><a class="kp-card" href="tools/pdf-tools/index.html">
+        <span class="kp-card__icon" aria-hidden="true">📄</span>
+        <span class="kp-card__name">Alat PDF</span>
+        <span class="kp-card__desc">Gabung, pisah, tandatangan</span>
+      </a></li>
+      <li><a class="kp-card" href="tools/ubat-pdf/index.html">
+        <span class="kp-card__icon" aria-hidden="true">🩹</span>
+        <span class="kp-card__name">Ubat PDF</span>
+        <span class="kp-card__desc">Diagnosis &amp; baiki PDF rosak</span>
+      </a></li>
+      <li><a class="kp-card" href="tools/sijil/index.html">
+        <span class="kp-card__icon" aria-hidden="true">🏅</span>
+        <span class="kp-card__name">Sijil</span>
+        <span class="kp-card__desc">Jana sijil penghargaan</span>
+      </a></li>
+    </ul>
+  </main>
+
+  <footer class="kp-footer">
+    <span id="kp-status" class="kp-status"></span><br>
+    &copy; Mawar Ikhlas Digital · Data disimpan dalam peranti anda sahaja
+  </footer>
+
+  <script>
+    (function () {
+      var status = document.getElementById('kp-status');
+      function updateOnline() { status.textContent = navigator.onLine ? 'Dalam talian' : 'Luar talian — mod offline'; }
+      addEventListener('online', updateOnline); addEventListener('offline', updateOnline); updateOnline();
+      if ('serviceWorker' in navigator) {
+        addEventListener('load', function () {
+          navigator.serviceWorker.register('service-worker.js').catch(function (e) { console.warn('SW gagal didaftar:', e); });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
