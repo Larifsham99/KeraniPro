@@ -1,59 +1,75 @@
-# KeraniPro — gabung & terbit automatik
+# KeraniPro — semak & terbit
 #
-# Setiap push ke mana-mana branch `claude/**` atau `main`:
-#   1. Gabung branch itu ke DEPLOY_BRANCH (branch yang dihidangkan GitHub Pages).
-#   2. Jalankan ujian modul (tools/**/tests/*.test.mjs). Gagal → tiada apa diterbitkan.
-#   3. Jana semula menu + senarai cache offline + CACHE_VERSION (scripts/build.mjs).
-#   4. Push ke DEPLOY_BRANCH dan minta GitHub Pages bina semula.
-# Jika gabungan berkonflik, job gagal (lihat tab Actions) dan DEPLOY_BRANCH tidak diubah.
-name: Gabung & terbit KeraniPro
+# Aliran: branch sesi (`claude/**`) → pull request ke DEPLOY_BRANCH → semak → merge → terbit.
+#
+#   semak  — setiap pull request ke DEPLOY_BRANCH, dan setiap push ke branch `claude/**` lain:
+#            jalankan ujian modul + scripts/build.mjs. TIADA apa diterbitkan atau digabung.
+#   terbit — hanya bila DEPLOY_BRANCH sendiri berubah (iaitu selepas PR di-merge), atau dijalankan manual:
+#            ujian → jana semula menu & cache offline → commit jika berubah → minta GitHub Pages bina semula.
+#
+# Push oleh GITHUB_TOKEN tidak mencetuskan workflow lagi, jadi commit "jana semula" tidak berulang.
+name: Semak & terbit KeraniPro
 
 on:
+  pull_request:
+    branches: ['claude/loving-gates-3o7ixx']
   push:
-    branches: ['claude/**', 'main']
+    branches: ['claude/**']
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-
 concurrency:
-  group: keranipro-deploy
-  cancel-in-progress: false
+  group: keranipro-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref_name != 'claude/loving-gates-3o7ixx' }}
 
 env:
   DEPLOY_BRANCH: claude/loving-gates-3o7ixx
 
 jobs:
-  gabung-terbit:
+  semak:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name != 'claude/loving-gates-3o7ixx')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.DEPLOY_BRANCH }}
-          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Tetapan git
+      - name: Ujian modul
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tests=$(find tools -path '*/tests/*.test.mjs' -o -path '*/tests/*.test.js' | sort)
+          if [ -n "$tests" ]; then node --test $tests; else echo "Tiada ujian."; fi
 
-      - name: Gabung branch yang di-push
-        if: github.ref_name != env.DEPLOY_BRANCH
+      - name: Jana menu & cache offline (semak sahaja)
         run: |
-          git fetch origin "$GITHUB_REF_NAME"
-          if ! git merge --no-edit -m "chore(deploy): gabung $GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"; then
-            git merge --abort || true
+          node scripts/build.mjs
+          if git diff --quiet; then
+            echo "### ✅ Ujian lulus; menu & cache offline sudah terkini" >> "$GITHUB_STEP_SUMMARY"
+          else
             {
-              echo "### ❌ Konflik semasa menggabungkan \`$GITHUB_REF_NAME\` ke \`$DEPLOY_BRANCH\`"
-              echo "Tiada apa diterbitkan. Selesaikan konflik secara manual (gabung $DEPLOY_BRANCH ke branch itu, betulkan, push semula)."
+              echo "### ✅ Ujian lulus"
+              echo "ℹ️ \`node scripts/build.mjs\` mengubah fail berikut. Ia akan dijana semula secara automatik semasa terbit,"
+              echo "tetapi lebih kemas jika dijalankan dan di-commit dalam branch ini:"
+              echo '```'; git diff --stat; echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
           fi
+
+  terbit:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'claude/loving-gates-3o7ixx')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_BRANCH }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
       - name: Ujian modul
         run: |
@@ -63,25 +79,24 @@ jobs:
       - name: Jana menu & cache offline
         run: node scripts/build.mjs
 
-      - name: Push ke branch Pages
-        id: push
+      - name: Commit hasil jana (jika berubah)
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(deploy): jana semula menu & cache offline"
-          fi
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$DEPLOY_BRANCH")" ]; then
-            git push origin "HEAD:$DEPLOY_BRANCH"
-            echo "pushed=true" >> "$GITHUB_OUTPUT"
-            echo "### ✅ \`$GITHUB_REF_NAME\` diterbitkan ke \`$DEPLOY_BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --cached --quiet; then
+            echo "### ✅ Menu & cache offline sudah terkini" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "### ✅ Tiada perubahan baharu untuk diterbitkan" >> "$GITHUB_STEP_SUMMARY"
+            git commit -m "chore(deploy): jana semula menu & cache offline"
+            git push origin "HEAD:$DEPLOY_BRANCH"
+            echo "### ✅ Menu & cache offline dijana semula dan di-commit" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Push oleh GITHUB_TOKEN mungkin tidak mencetuskan binaan Pages — minta secara eksplisit.
+      # Push/merge mungkin tidak mencetuskan binaan Pages dengan segera — minta secara eksplisit.
       - name: Minta GitHub Pages bina semula
-        if: steps.push.outputs.pushed == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
+          echo "### 🚀 \`$DEPLOY_BRANCH\` diterbitkan ke GitHub Pages" >> "$GITHUB_STEP_SUMMARY"

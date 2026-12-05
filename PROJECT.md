@@ -30,7 +30,7 @@ Screen") dan dibuka tanpa internet.
 ├── service-worker.js     Cache offline — bahagian PRECACHE DIJANA, jangan edit tangan
 ├── _headers              Header HTTP untuk Cloudflare Pages / Netlify
 ├── .nojekyll             Matikan Jekyll di GitHub Pages
-├── .github/workflows/deploy.yml  Gabung & terbit automatik (lihat "Terbit & kemas kini automatik")
+├── .github/workflows/deploy.yml  Semak PR & terbit selepas merge (lihat "Terbit & kemas kini automatik")
 ├── scripts/build.mjs     Jana menu + senarai cache offline + CACHE_VERSION
 ├── icons/                Ikon app (svg + png 192/512 + maskable + apple-touch)
 ├── shared/
@@ -148,7 +148,7 @@ tools/surat-rasmi/
   dan `tool.json` (+ `app.js`, `style.css` jika perlu). Path relatif ke shared: `../../shared/...`.
   `index.html` modul WAJIB ada `<script type="module" src="../../shared/pwa.js"></script>`.
 - **Ujian modul:** letak dalam `tools/<modul>/tests/*.test.mjs` (`node --test`). Ia dijalankan
-  automatik sebelum terbit — ujian gagal = tidak diterbitkan.
+  automatik pada setiap PR dan sebelum terbit — ujian gagal = tidak diterbitkan.
 - **Library luar (pdf-lib, pdf.js, pdfmake/jsPDF):** utamakan salinan tempatan dalam
   `tools/<modul>/vendor/` atau `shared/vendor/` supaya berfungsi offline (di-precache automatik).
 - **Service worker:** JANGAN edit senarai `SHELL` / `CACHE_VERSION` dengan tangan — dijana oleh
@@ -160,15 +160,19 @@ tools/surat-rasmi/
 App dihidangkan oleh **GitHub Pages** dari branch **`claude/loving-gates-3o7ixx`**
 (https://larifsham99.github.io/keranipro/). Aliran:
 
-1. Sesi/pembangun push ke mana-mana branch `claude/**` (atau `main`).
-2. GitHub Action `.github/workflows/deploy.yml` menggabungkan branch itu ke `claude/loving-gates-3o7ixx`,
-   menjalankan ujian modul, menjalankan `node scripts/build.mjs`, lalu push dan minta Pages bina semula.
-3. `scripts/build.mjs`:
+1. Sesi/pembangun push ke branch sendiri (`claude/**`) dan buka **pull request** ke `claude/loving-gates-3o7ixx`.
+   Push ke branch sesi **tidak** diterbitkan.
+2. GitHub Action `.github/workflows/deploy.yml`, job **semak**: untuk setiap PR (dan push ke `claude/**`), jalankan
+   ujian modul + `node scripts/build.mjs`. Tiada apa digabung atau diterbitkan.
+3. Selepas PR di-**merge**, job **terbit** berjalan pada `claude/loving-gates-3o7ixx`: ujian → `node scripts/build.mjs`
+   → commit hasil jana jika berubah → minta Pages bina semula. Boleh juga dijalankan manual (tab Actions →
+   "Semak & terbit KeraniPro" → Run workflow).
+4. `scripts/build.mjs`:
    - Menu utama (`index.html`, antara `<!-- TOOLS:START -->` dan `<!-- TOOLS:END -->`) dijana daripada
      `tools/*/tool.json` → **modul baharu muncul dalam menu secara automatik**.
    - Senarai precache + `CACHE_VERSION` (hash kandungan) dalam `service-worker.js` dijana semula →
      **sebarang perubahan fail = versi baharu**.
-4. Di peranti pengguna, `shared/pwa.js` menyemak versi baharu (semasa dibuka, bila app kembali ke depan,
+5. Di peranti pengguna, `shared/pwa.js` menyemak versi baharu (semasa dibuka, bila app kembali ke depan,
    setiap 30 minit). Service worker baharu mengambil alih serta-merta dan notis
    "Versi baharu KeraniPro tersedia — Muat semula" dipaparkan. Halaman yang dibuka selepas itu terus guna versi baharu.
 
@@ -178,8 +182,8 @@ App dihidangkan oleh **GitHub Pages** dari branch **`claude/loving-gates-3o7ixx`
 ```
 (`"tersembunyi": true` untuk sembunyikan dari menu.) Tidak perlu sentuh `index.html` root atau `service-worker.js`.
 
-**Konflik gabungan:** jika dua branch mengubah baris sama (biasanya `PROJECT.md`), job Action gagal dan
-tiada apa diterbitkan. Betulkan dengan gabung `claude/loving-gates-3o7ixx` ke branch anda, selesaikan konflik, push semula.
+**Konflik gabungan:** jika dua branch mengubah baris sama (biasanya `PROJECT.md`), GitHub menandakan PR
+"has conflicts". Betulkan dengan gabung `claude/loving-gates-3o7ixx` ke branch anda, selesaikan konflik, push semula.
 Untuk elak: kemas kini hanya bahagian modul sendiri dalam `PROJECT.md`.
 
 Sebelum push (pilihan, Action akan buat juga): `node scripts/build.mjs`.
