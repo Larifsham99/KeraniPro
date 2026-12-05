@@ -1,0 +1,87 @@
+# KeraniPro — gabung & terbit automatik
+#
+# Setiap push ke mana-mana branch `claude/**` atau `main`:
+#   1. Gabung branch itu ke DEPLOY_BRANCH (branch yang dihidangkan GitHub Pages).
+#   2. Jalankan ujian modul (tools/**/tests/*.test.mjs). Gagal → tiada apa diterbitkan.
+#   3. Jana semula menu + senarai cache offline + CACHE_VERSION (scripts/build.mjs).
+#   4. Push ke DEPLOY_BRANCH dan minta GitHub Pages bina semula.
+# Jika gabungan berkonflik, job gagal (lihat tab Actions) dan DEPLOY_BRANCH tidak diubah.
+name: Gabung & terbit KeraniPro
+
+on:
+  push:
+    branches: ['claude/**', 'main']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: keranipro-deploy
+  cancel-in-progress: false
+
+env:
+  DEPLOY_BRANCH: claude/loving-gates-3o7ixx
+
+jobs:
+  gabung-terbit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_BRANCH }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tetapan git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Gabung branch yang di-push
+        if: github.ref_name != env.DEPLOY_BRANCH
+        run: |
+          git fetch origin "$GITHUB_REF_NAME"
+          if ! git merge --no-edit -m "chore(deploy): gabung $GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"; then
+            git merge --abort || true
+            {
+              echo "### ❌ Konflik semasa menggabungkan \`$GITHUB_REF_NAME\` ke \`$DEPLOY_BRANCH\`"
+              echo "Tiada apa diterbitkan. Selesaikan konflik secara manual (gabung $DEPLOY_BRANCH ke branch itu, betulkan, push semula)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Ujian modul
+        run: |
+          tests=$(find tools -path '*/tests/*.test.mjs' -o -path '*/tests/*.test.js' | sort)
+          if [ -n "$tests" ]; then node --test $tests; else echo "Tiada ujian."; fi
+
+      - name: Jana menu & cache offline
+        run: node scripts/build.mjs
+
+      - name: Push ke branch Pages
+        id: push
+        run: |
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deploy): jana semula menu & cache offline"
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$DEPLOY_BRANCH")" ]; then
+            git push origin "HEAD:$DEPLOY_BRANCH"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+            echo "### ✅ \`$GITHUB_REF_NAME\` diterbitkan ke \`$DEPLOY_BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ✅ Tiada perubahan baharu untuk diterbitkan" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Push oleh GITHUB_TOKEN mungkin tidak mencetuskan binaan Pages — minta secara eksplisit.
+      - name: Minta GitHub Pages bina semula
+        if: steps.push.outputs.pushed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

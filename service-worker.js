@@ -1,32 +1,72 @@
 /**
  * KeraniPro — service-worker.js
- * Cache shell aplikasi supaya boleh dibuka tanpa internet.
- * PENTING: naikkan CACHE_VERSION setiap kali fail dalam SHELL berubah / fail baharu ditambah.
+ * Cache shell + semua modul supaya app boleh dibuka tanpa internet.
+ *
+ * JANGAN edit bahagian PRECACHE dengan tangan: ia dijana oleh `node scripts/build.mjs`
+ * (dijalankan automatik oleh GitHub Actions setiap kali ada push). CACHE_VERSION ialah
+ * hash kandungan fail — bila mana-mana fail berubah, versi berubah dan pengguna dapat kemas kini.
  */
-const CACHE_VERSION = 'v1';
-const CACHE_NAME = `keranipro-shell-${CACHE_VERSION}`;
-
+// PRECACHE:START
+const CACHE_VERSION = '92839120d5da';
 const SHELL = [
   './',
-  './index.html',
-  './manifest.json',
-  './shared/styles.css',
-  './shared/storage.js',
-  './shared/letterhead.js',
-  './icons/icon.svg',
+  './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
-  './tools/surat-rasmi/index.html',
+  './icons/icon.svg',
+  './index.html',
+  './manifest.json',
+  './shared/letterhead.js',
+  './shared/pwa.js',
+  './shared/storage.js',
+  './shared/styles.css',
+  './tools/invois/app.js',
   './tools/invois/index.html',
+  './tools/invois/kira.js',
+  './tools/invois/pdf.js',
+  './tools/invois/style.css',
+  './tools/invois/vendor/pdfmake.min.js',
+  './tools/invois/vendor/vfs_fonts.js',
   './tools/pdf-tools/index.html',
-  './tools/ubat-pdf/index.html',
-  './tools/sijil/index.html'
+  './tools/sijil/index.html',
+  './tools/surat-rasmi/app.js',
+  './tools/surat-rasmi/index.html',
+  './tools/surat-rasmi/lib/compose.js',
+  './tools/surat-rasmi/lib/form.js',
+  './tools/surat-rasmi/lib/format.js',
+  './tools/surat-rasmi/lib/render-html.js',
+  './tools/surat-rasmi/lib/render-pdf.js',
+  './tools/surat-rasmi/lib/rujukan.js',
+  './tools/surat-rasmi/lib/susun-atur.js',
+  './tools/surat-rasmi/style.css',
+  './tools/surat-rasmi/templates/index.js',
+  './tools/surat-rasmi/templates/jemputan.js',
+  './tools/surat-rasmi/templates/kebenaran.js',
+  './tools/surat-rasmi/templates/kosong.js',
+  './tools/surat-rasmi/templates/minit.js',
+  './tools/surat-rasmi/templates/notis.js',
+  './tools/surat-rasmi/templates/pengesahan.js',
+  './tools/surat-rasmi/templates/permohonan.js',
+  './tools/surat-rasmi/templates/tawaran.js',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Bold.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-BoldItalic.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Italic.ttf',
+  './tools/surat-rasmi/vendor/fonts/Arimo-Regular.ttf',
+  './tools/surat-rasmi/vendor/pdfmake.min.js',
+  './tools/ubat-pdf/index.html'
 ];
+// PRECACHE:END
+
+const CACHE_NAME = `keranipro-${CACHE_VERSION}`;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      // cache: 'reload' → abaikan cache HTTP pelayar, ambil fail terkini dari pelayan
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -41,9 +81,9 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // CDN luar (pdf-lib dsb) — biar pelayar urus
+  if (url.origin !== self.location.origin) return; // CDN luar — biar pelayar urus
 
-  // Navigasi: rangkaian dahulu (dapat versi terkini), jatuh balik ke cache bila offline.
+  // Navigasi: rangkaian dahulu (sentiasa versi terkini), jatuh balik ke cache bila offline.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -55,12 +95,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Aset statik: cache dahulu, kemas kini di latar (stale-while-revalidate).
+  // Aset: cache dahulu (cache ini sentiasa sepadan dengan versi semasa), rangkaian jika tiada.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req).then((res) => { putInCache(req, res.clone()); return res; }).catch(() => cached);
-      return cached || network;
-    })
+    caches.match(req, { ignoreSearch: true }).then((cached) =>
+      cached || fetch(req).then((res) => { putInCache(req, res.clone()); return res; })
+    )
   );
 });
 

@@ -104,8 +104,6 @@
   <footer class="kp-footer">&copy; Mawar Ikhlas Digital · Data disimpan dalam peranti anda sahaja</footer>
 
   <script type="module" src="app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../service-worker.js', { scope: '../../' }).catch(function () {});
-  </script>
+  <script type="module" src="../../shared/pwa.js"></script>
 </body>
 </html>

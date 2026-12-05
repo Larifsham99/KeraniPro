@@ -29,6 +29,7 @@
   <main class="kp-main">
     <p class="kp-main__intro">Pilih alat yang anda perlukan:</p>
     <ul class="kp-grid">
+      <!-- TOOLS:START (dijana oleh scripts/build.mjs daripada tools/*/tool.json — jangan edit tangan) -->
       <li><a class="kp-card" href="tools/surat-rasmi/index.html">
         <span class="kp-card__icon" aria-hidden="true">✉️</span>
         <span class="kp-card__name">Surat Rasmi</span>
@@ -54,6 +55,7 @@
         <span class="kp-card__name">Sijil</span>
         <span class="kp-card__desc">Jana sijil penghargaan</span>
       </a></li>
+      <!-- TOOLS:END -->
     </ul>
   </main>
 
@@ -67,12 +69,8 @@
       var status = document.getElementById('kp-status');
       function updateOnline() { status.textContent = navigator.onLine ? 'Dalam talian' : 'Luar talian — mod offline'; }
       addEventListener('online', updateOnline); addEventListener('offline', updateOnline); updateOnline();
-      if ('serviceWorker' in navigator) {
-        addEventListener('load', function () {
-          navigator.serviceWorker.register('service-worker.js').catch(function (e) { console.warn('SW gagal didaftar:', e); });
-        });
-      }
     })();
   </script>
+  <script type="module" src="shared/pwa.js"></script>
 </body>
 </html>
