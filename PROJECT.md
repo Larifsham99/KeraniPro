@@ -27,19 +27,25 @@ Screen") dan dibuka tanpa internet.
 /
 ├── index.html            Menu utama (pilih tool)
 ├── manifest.json         Manifest PWA
-├── service-worker.js     Cache shell offline (naikkan CACHE_VERSION bila fail berubah)
+├── service-worker.js     Cache offline — bahagian PRECACHE DIJANA, jangan edit tangan
 ├── _headers              Header HTTP untuk Cloudflare Pages / Netlify
+├── .nojekyll             Matikan Jekyll di GitHub Pages
+├── .github/workflows/deploy.yml  Gabung & terbit automatik (lihat "Terbit & kemas kini automatik")
+├── scripts/build.mjs     Jana menu + senarai cache offline + CACHE_VERSION
 ├── icons/                Ikon app (svg + png 192/512 + maskable + apple-touch)
 ├── shared/
+│   ├── pwa.js            Daftar service worker + notis "Versi baharu tersedia" (WAJIB dimuat setiap halaman)
 │   ├── letterhead.js     Logo, nama syarikat, cop, tandatangan (guna semula semua modul)
 │   ├── storage.js        Wrapper IndexedDB (save, get, getAll, remove/del, clear)
 │   └── styles.css        Gaya kongsi + pemboleh ubah warna
 ├── tools/
+│   ├── <modul>/tool.json Nama, ikon, keterangan, susunan dalam menu (lihat bawah)
 │   ├── surat-rasmi/      Modul surat rasmi (lihat "Modul: Surat Rasmi" di bawah)
 │   ├── invois/           index.html, app.js, kira.js, pdf.js, style.css, vendor/ (pdfmake), tests/
 │   ├── pdf-tools/        index.html (placeholder)
 │   ├── ubat-pdf/         index.html (placeholder)
 │   └── sijil/            index.html (placeholder)
+├── CLAUDE.md             Ringkasan peraturan untuk sesi Claude (rujuk fail ini)
 └── PROJECT.md            Fail ini
 ```
 
@@ -104,8 +110,7 @@ tools/surat-rasmi/
   Pembilang rujukan dalam store `tetapan`, id `surat-rasmi:rujukan:<KOD>:<TAHUN>`; kod terakhir per templat: `surat-rasmi:kod:<templat>`.
   Nombor diambil hanya bila simpan/jana PDF (pratonton hanya "intip").
 - **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul).
-- **Offline:** semua fail modul (kecuali tests/lesen) disenaraikan dalam `SHELL` service worker (sejak `CACHE_VERSION` v2).
-  Tambah fail baharu ke `SHELL` dan naikkan `CACHE_VERSION`.
+- **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs` (lihat "Terbit & kemas kini automatik").
 
 ## Modul Invois (`tools/invois`)
 
@@ -116,7 +121,7 @@ tools/surat-rasmi/
 - Storan: store `invois` (id = `INV-TAHUN-0001`, `jenis: 'invois'`); store `tetapan` → `invois-kiraan`
   (pembilang ikut tahun, nombor diperuntuk semasa simpan pertama), `invois-pelanggan`, `invois-lalai`.
 - Tab Tetapan modul ini menulis kepala surat kongsi melalui `shared/letterhead.js`.
-- **Offline:** fail modul disenaraikan dalam `SHELL` service worker (sejak `CACHE_VERSION` v2). Fail baharu → tambah ke `SHELL` + naikkan `CACHE_VERSION`.
+- **Offline:** semua fail modul di-precache secara automatik oleh `scripts/build.mjs`.
 
 ## Konvensyen kod
 
@@ -131,13 +136,44 @@ tools/surat-rasmi/
   ringkas (`kp-card__name`, `kp-btn--secondary`). Gaya khusus modul letak dalam
   `tools/<modul>/style.css` dengan prefix modul (cth `inv-`, `sr-`).
 - **Fail modul:** setiap modul dalam `tools/<modul>/` dengan sekurang-kurangnya `index.html`
-  (+ `app.js`, `style.css` jika perlu). Path relatif ke shared: `../../shared/...`.
+  dan `tool.json` (+ `app.js`, `style.css` jika perlu). Path relatif ke shared: `../../shared/...`.
+  `index.html` modul WAJIB ada `<script type="module" src="../../shared/pwa.js"></script>`.
+- **Ujian modul:** letak dalam `tools/<modul>/tests/*.test.mjs` (`node --test`). Ia dijalankan
+  automatik sebelum terbit — ujian gagal = tidak diterbitkan.
 - **Library luar (pdf-lib, pdf.js, pdfmake/jsPDF):** utamakan salinan tempatan dalam
-  `tools/<modul>/vendor/` atau `shared/vendor/` supaya berfungsi offline, dan tambah ke
-  `SHELL` dalam `service-worker.js`.
-- **Service worker:** setiap fail baharu yang perlu offline → tambah dalam `SHELL` dan
-  naikkan `CACHE_VERSION`.
+  `tools/<modul>/vendor/` atau `shared/vendor/` supaya berfungsi offline (di-precache automatik).
+- **Service worker:** JANGAN edit senarai `SHELL` / `CACHE_VERSION` dengan tangan — dijana oleh
+  `node scripts/build.mjs`. Fail dalam `tests/`, `*.md`, lesen dan `tool.json` tidak di-precache.
 - **Commit:** gaya Conventional Commits (`feat(invois): ...`, `fix(shared): ...`, `chore: ...`).
+
+## Terbit & kemas kini automatik
+
+App dihidangkan oleh **GitHub Pages** dari branch **`claude/loving-gates-3o7ixx`**
+(https://larifsham99.github.io/keranipro/). Aliran:
+
+1. Sesi/pembangun push ke mana-mana branch `claude/**` (atau `main`).
+2. GitHub Action `.github/workflows/deploy.yml` menggabungkan branch itu ke `claude/loving-gates-3o7ixx`,
+   menjalankan ujian modul, menjalankan `node scripts/build.mjs`, lalu push dan minta Pages bina semula.
+3. `scripts/build.mjs`:
+   - Menu utama (`index.html`, antara `<!-- TOOLS:START -->` dan `<!-- TOOLS:END -->`) dijana daripada
+     `tools/*/tool.json` → **modul baharu muncul dalam menu secara automatik**.
+   - Senarai precache + `CACHE_VERSION` (hash kandungan) dalam `service-worker.js` dijana semula →
+     **sebarang perubahan fail = versi baharu**.
+4. Di peranti pengguna, `shared/pwa.js` menyemak versi baharu (semasa dibuka, bila app kembali ke depan,
+   setiap 30 minit). Service worker baharu mengambil alih serta-merta dan notis
+   "Versi baharu KeraniPro tersedia — Muat semula" dipaparkan. Halaman yang dibuka selepas itu terus guna versi baharu.
+
+**Tambah modul baharu:** cipta `tools/<modul>/index.html` (muatkan `../../shared/pwa.js`) + `tool.json`:
+```json
+{ "nama": "Nama Tool", "ikon": "🛠️", "keterangan": "Ayat ringkas", "susunan": 6 }
+```
+(`"tersembunyi": true` untuk sembunyikan dari menu.) Tidak perlu sentuh `index.html` root atau `service-worker.js`.
+
+**Konflik gabungan:** jika dua branch mengubah baris sama (biasanya `PROJECT.md`), job Action gagal dan
+tiada apa diterbitkan. Betulkan dengan gabung `claude/loving-gates-3o7ixx` ke branch anda, selesaikan konflik, push semula.
+Untuk elak: kemas kini hanya bahagian modul sendiri dalam `PROJECT.md`.
+
+Sebelum push (pilihan, Action akan buat juga): `node scripts/build.mjs`.
 
 ## Uji secara tempatan
 
