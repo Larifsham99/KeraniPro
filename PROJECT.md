@@ -35,7 +35,7 @@ Screen") dan dibuka tanpa internet.
 │   ├── storage.js        Wrapper IndexedDB (save, get, getAll, remove/del, clear)
 │   └── styles.css        Gaya kongsi + pemboleh ubah warna
 ├── tools/
-│   ├── surat-rasmi/      index.html (placeholder)
+│   ├── surat-rasmi/      Modul surat rasmi (lihat "Modul: Surat Rasmi" di bawah)
 │   ├── invois/           index.html (placeholder)
 │   ├── pdf-tools/        index.html (placeholder)
 │   ├── ubat-pdf/         index.html (placeholder)
@@ -48,7 +48,7 @@ Screen") dan dibuka tanpa internet.
 | Modul | Folder | Status |
 |---|---|---|
 | Shell PWA (menu, manifest, SW, storage, letterhead) | `/` & `/shared` | ✅ Siap |
-| Surat Rasmi | `tools/surat-rasmi` | ⏳ Belum dibina |
+| Surat Rasmi | `tools/surat-rasmi` | ✅ Siap |
 | Invois | `tools/invois` | ⏳ Belum dibina |
 | Alat PDF | `tools/pdf-tools` | ⏳ Belum dibina |
 | Ubat PDF | `tools/ubat-pdf` | ⏳ Belum dibina |
@@ -79,6 +79,34 @@ await setImage('logo', await fileToBase64(file));                 // 'logo' | 'c
 ```
 Pintasan: `getLogo/setLogo`, `getCop/setCop`, `getTandatangan/setTandatangan`,
 `getCompanyName/setCompanyName`, `removeImage`. Imej = data URL base64.
+
+## Modul: Surat Rasmi (`tools/surat-rasmi`)
+
+```
+tools/surat-rasmi/
+├── index.html, style.css, app.js   UI: tab Surat Baharu / Tersimpan / Kepala Surat (hash router #/...)
+├── templates/                      SATU fail setiap templat + index.js (daftar)
+│   └── permohonan, kebenaran, jemputan, pengesahan (BM/EN), tawaran (BM/EN), notis, kosong (BM/EN), minit
+├── lib/
+│   ├── compose.js      Blok binaan kongsi (suratStandard, blokTandatangan, medanPenerima, FRASA BM/EN)
+│   ├── form.js         Borang dijana dari definisi medan (text/textarea/date/time/number/select/checkbox/repeat, showIf)
+│   ├── render-html.js  Model blok → HTML pratonton (unit pt, fon sama dengan PDF)
+│   ├── render-pdf.js   Model blok → pdfmake → PDF A4 (fon Arimo dibenamkan)
+│   ├── rujukan.js      Nombor rujukan KOD/TAHUN/NNN (auto-increment)
+│   └── format.js       Tarikh/masa BM & EN, RM, **tebal**
+└── vendor/             pdfmake 0.2.x (MIT) + fon Arimo subset Latin (OFL) — offline
+```
+
+- **Tambah templat baharu:** cipta `templates/<id>.js` (eksport `{ id, kod, nama, ikon, keterangan, bahasa, fields, tajukRingkas, build(ctx) }`)
+  dan daftar dalam `templates/index.js`. `build` pulangkan senarai blok (rujuk komen atas `lib/compose.js`) — tiada HTML/PDF dalam templat.
+- **Medan kongsi** (bahasa, tarikh, kod/rujukan, penandatangan, tandatangan/cop) ditambah oleh `app.js` untuk semua templat.
+- **Storan:** surat dalam store `surat-rasmi` (`{ templat, bahasa, data, rujukan, rujukanAuto, tajuk, status: 'draf'|'dijana' }`).
+  Pembilang rujukan dalam store `tetapan`, id `surat-rasmi:rujukan:<KOD>:<TAHUN>`; kod terakhir per templat: `surat-rasmi:kod:<templat>`.
+  Nombor diambil hanya bila simpan/jana PDF (pratonton hanya "intip").
+- **Kepala surat:** tab "Kepala Surat" dalam modul ini ialah UI untuk `shared/letterhead.js` (data dikongsi semua modul).
+- **Offline:** fail modul belum disenaraikan dalam `SHELL` service worker (sesi ini tidak menyentuh shell);
+  ia di-cache semasa runtime (stale-while-revalidate) selepas dibuka sekali dalam talian. pdfmake & fon dipramuat
+  semasa halaman dibuka. Bila shell dikemas kini kelak, tambah fail `tools/surat-rasmi/**` ke `SHELL` dan naikkan `CACHE_VERSION`.
 
 ## Konvensyen kod
 

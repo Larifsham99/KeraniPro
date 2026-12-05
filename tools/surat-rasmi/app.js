@@ -1,0 +1,462 @@
+/**
+ * KeraniPro — Surat Rasmi (tools/surat-rasmi/app.js)
+ * Aliran: pilih templat → isi borang → pratonton → jana PDF / simpan draf → senarai surat tersimpan.
+ * Storan: shared/storage.js (store 'surat-rasmi' untuk surat, 'tetapan' untuk pembilang rujukan).
+ * Kepala surat: shared/letterhead.js.
+ */
+import { get, getAll, save, remove } from '../../shared/storage.js';
+import { getLetterhead, saveLetterhead, setImage, removeImage, fileToBase64, IMAGE_FIELDS } from '../../shared/letterhead.js';
+import { TEMPLATES, getTemplate } from './templates/index.js';
+import { BAHASA_LABEL } from './lib/compose.js';
+import { todayISO, tahunDari, esc, safeFilename, formatTarikh } from './lib/format.js';
+import { defaultsFor, swapLangDefaults, renderFields, readForm, applyVisibility, missingRequired, repeatRowHtml } from './lib/form.js';
+import { renderHtml } from './lib/render-html.js';
+import { janaPdfSurat, loadPdfMake, FONTS } from './lib/render-pdf.js';
+import { intipRujukan, ambilRujukan, bersihKod } from './lib/rujukan.js';
+
+const STORE = 'surat-rasmi';
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const state = {
+  lh: null,
+  tpl: null,
+  lang: 'ms',
+  data: {},
+  record: null,     // rekod tersimpan (jika edit)
+  fields: [],
+  dirty: false
+};
+
+/* ================================================================ util UI */
+
+function toast(msg, kind = 'info') {
+  const el = $('#sr-toast');
+  el.textContent = msg;
+  el.dataset.kind = kind;
+  el.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+function showView(name) {
+  for (const v of $$('.sr-view')) v.hidden = v.dataset.view !== name;
+  for (const a of $$('.sr-tabs a')) a.setAttribute('aria-current', a.dataset.tab === name || (name === 'editor' && a.dataset.tab === 'pilih') ? 'page' : 'false');
+  window.scrollTo(0, 0);
+}
+
+/* ================================================================ medan kongsi */
+
+/** Medan yang sama untuk semua templat: bahasa, tarikh, rujukan, penandatangan. */
+function commonFields(tpl, lh, kodLalai) {
+  const meta = [];
+  if (tpl.bahasa.length > 1) {
+    meta.push({ section: 'Butiran surat', name: 'bahasa', label: 'Bahasa surat', type: 'select', default: tpl.bahasa[0],
+      options: tpl.bahasa.map((l) => [l, BAHASA_LABEL[l]]) });
+  }
+  meta.push(
+    { section: 'Butiran surat', name: 'tarikh', label: 'Tarikh surat', type: 'date', default: todayISO(), required: true },
+    { section: 'Butiran surat', name: 'kodRujukan', label: 'Kod rujukan', type: 'text', default: kodLalai || tpl.kod,
+      help: 'Format rujukan: KOD/TAHUN/NOMBOR. Nombor bertambah automatik untuk setiap kod.' },
+    { section: 'Butiran surat', name: 'rujukanManual', label: 'Rujukan kami (pilihan — tulis sendiri)', type: 'text',
+      placeholder: 'Kosongkan untuk nombor automatik' }
+  );
+  if (tpl.rujukanTuan) {
+    meta.push({ section: 'Butiran surat', name: 'rujukanTuan', label: 'Rujukan tuan (pilihan)', type: 'text' });
+  }
+  const sec = tpl.ttdLabel || 'Penandatangan';
+  const ttd = [
+    { section: sec, name: 'ttdNama', label: 'Nama', type: 'text', default: lh.namaPenandatangan || '' },
+    { section: sec, name: 'ttdJawatan', label: 'Jawatan', type: 'textarea', rows: 2, default: lh.jawatanPenandatangan || '',
+      help: 'Boleh lebih dari satu baris.' },
+    { section: sec, name: 'ttdSertaOrganisasi', label: 'Cetak nama organisasi di bawah jawatan', type: 'checkbox', default: true },
+    { section: sec, name: 'sertaTandatangan', label: 'Sertakan imej tandatangan', type: 'checkbox', default: true,
+      help: lh.tandatangan ? '' : 'Tiada imej tandatangan disimpan — muat naik di tab Kepala Surat.' },
+    { section: sec, name: 'sertaCop', label: 'Sertakan cop', type: 'checkbox', default: false,
+      help: lh.cop ? '' : 'Tiada imej cop disimpan — muat naik di tab Kepala Surat.' }
+  ];
+  return { meta, ttd };
+}
+
+/* ================================================================ bina surat */
+
+/** Tentukan rujukan untuk dipaparkan / dicetak. `commit` = ambil nombor baharu jika perlu. */
+async function resolveRujukan(data, record, commit) {
+  if (String(data.rujukanManual || '').trim()) return { rujukan: data.rujukanManual.trim(), auto: false };
+  const kod = bersihKod(data.kodRujukan);
+  const tahun = tahunDari(data.tarikh);
+  const prefix = `${kod}/${tahun}/`;
+  if (record?.rujukanAuto?.startsWith(prefix)) return { rujukan: record.rujukanAuto, auto: true, tetap: true };
+  if (!commit) return { rujukan: await intipRujukan(kod, tahun), auto: true, tetap: false };
+  return { rujukan: await ambilRujukan(kod, tahun), auto: true, tetap: true };
+}
+
+/** Bina blok surat untuk rekod/data tertentu. */
+export function buildBlocks(tpl, data, lang, lh, rujukan) {
+  const ctx = { lang, lh, data, rujukan, tarikh: data.tarikh || todayISO() };
+  return tpl.build(ctx);
+}
+
+function namaFail(tpl, data, rujukan) {
+  const ringkas = tpl.tajukRingkas?.(data) || tpl.nama;
+  return `${safeFilename(rujukan || tpl.kod)}_${safeFilename(ringkas)}.pdf`;
+}
+
+/* ================================================================ paparan: pilih templat */
+
+function renderPilih() {
+  $('#sr-template-grid').innerHTML = TEMPLATES.map((t) => `
+    <li><a class="kp-card sr-tpl-card" href="#/baru/${t.id}">
+      <span class="kp-card__icon" aria-hidden="true">${t.ikon}</span>
+      <span class="kp-card__name">${esc(t.nama)}</span>
+      <span class="kp-card__desc">${esc(t.keterangan)}</span>
+      ${t.bahasa.includes('en') ? '<span class="sr-chip">BM · EN</span>' : ''}
+    </a></li>`).join('');
+  showView('pilih');
+}
+
+/* ================================================================ paparan: editor */
+
+async function openEditor({ tplId, recordId }) {
+  state.lh = await getLetterhead();
+  let record = null;
+  if (recordId) {
+    record = await get(STORE, recordId);
+    if (!record) { toast('Surat tidak dijumpai.', 'error'); location.hash = '#/tersimpan'; return; }
+    tplId = record.templat;
+  }
+  const tpl = getTemplate(tplId);
+  if (!tpl) { toast('Templat tidak dijumpai.', 'error'); location.hash = '#/'; return; }
+
+  const kodRec = await get('tetapan', `surat-rasmi:kod:${tpl.id}`);
+  const { meta, ttd } = commonFields(tpl, state.lh, kodRec?.kod);
+  state.tpl = tpl;
+  state.record = record;
+  state.fields = [...meta, ...tpl.fields, ...ttd];
+  state.lang = record?.bahasa || tpl.bahasa[0];
+  state.data = record ? { ...defaultsFor(state.fields, state.lang), ...record.data } : defaultsFor(state.fields, state.lang);
+  if (state.data.bahasa === undefined || !tpl.bahasa.includes(state.data.bahasa)) state.data.bahasa = state.lang;
+  state.dirty = false;
+
+  $('#sr-editor-title').textContent = `${tpl.ikon} ${tpl.nama}`;
+  $('#sr-editor-sub').textContent = record ? `Mengedit surat tersimpan · ${record.rujukan || ''}` : 'Surat baharu';
+  $('#sr-lh-warning').hidden = Boolean(state.lh.namaSyarikat || state.lh.logo);
+  const form = $('#sr-form');
+  form.innerHTML = renderFields(state.fields, state.data, state.lang);
+  setPane(location.hash.includes('lihat') ? 'preview' : 'form');
+  showView('editor');
+  await refreshPreview();
+}
+
+function onFormChange(e) {
+  const form = $('#sr-form');
+  const newData = readForm(form, state.fields);
+  if (newData.bahasa && newData.bahasa !== state.lang) {
+    const from = state.lang; const to = newData.bahasa;
+    swapLangDefaults(state.fields, newData, from, to);
+    state.lang = to; state.data = newData;
+    form.innerHTML = renderFields(state.fields, state.data, state.lang);
+  } else {
+    state.data = newData;
+    applyVisibility(form, state.fields, state.data, state.lang);
+  }
+  state.dirty = true;
+  if (e?.type === 'change') refreshPreview(); else refreshPreviewSoon();
+}
+
+async function refreshPreview() {
+  if (!state.tpl) return;
+  const { rujukan, auto, tetap } = await resolveRujukan(state.data, state.record, false);
+  const blocks = buildBlocks(state.tpl, state.data, state.lang, state.lh, rujukan);
+  $('#sr-page').innerHTML = renderHtml(blocks, state.lh);
+  $('#sr-ruj-note').textContent = auto && !tetap
+    ? `Rujukan ${rujukan} akan ditetapkan bila surat disimpan atau PDF dijana.`
+    : `Rujukan: ${rujukan}`;
+  fitPreview();
+}
+const refreshPreviewSoon = debounce(refreshPreview, 250);
+
+/** Skala halaman A4 supaya muat skrin (terutama telefon). */
+function fitPreview() {
+  const wrap = $('#sr-page-wrap'); const page = $('#sr-page');
+  if (!wrap || !page || wrap.offsetParent === null) return;
+  const scale = Math.min(1, (wrap.clientWidth - 2) / page.offsetWidth);
+  page.style.transform = `scale(${scale})`;
+  wrap.style.height = `${page.offsetHeight * scale}px`;
+}
+
+function setPane(p) {
+  const ed = $('#sr-editor');
+  ed.dataset.pane = p;
+  for (const b of $$('.sr-seg button')) b.setAttribute('aria-pressed', String(b.dataset.pane === p));
+  if (p === 'preview') requestAnimationFrame(fitPreview);
+}
+
+function validate() {
+  const miss = missingRequired(state.fields, state.data, state.lang);
+  if (miss.length) {
+    toast(`Sila lengkapkan: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ' ...' : ''}`, 'error');
+    setPane('form');
+    const f = state.fields.find((x) => miss.includes(x.label));
+    document.getElementById(`sr-f-${f?.name}`)?.focus();
+    return false;
+  }
+  return true;
+}
+
+/** Simpan rekod (ambil nombor rujukan jika belum). */
+async function simpan({ status } = {}) {
+  state.data = readForm($('#sr-form'), state.fields);
+  const r = await resolveRujukan(state.data, state.record, true);
+  const rec = {
+    ...(state.record || {}),
+    templat: state.tpl.id,
+    bahasa: state.lang,
+    data: state.data,
+    rujukan: r.rujukan,
+    rujukanAuto: r.auto ? r.rujukan : (state.record?.rujukanAuto || null),
+    tajuk: state.tpl.tajukRingkas?.(state.data) || state.tpl.nama,
+    status: status || state.record?.status || 'draf'
+  };
+  const saved = await save(STORE, rec);
+  await save('tetapan', { id: `surat-rasmi:kod:${state.tpl.id}`, kod: bersihKod(state.data.kodRujukan) });
+  state.record = saved;
+  state.dirty = false;
+  if (!location.hash.startsWith(`#/edit/${encodeURIComponent(saved.id)}`)) {
+    history.replaceState(null, '', `#/edit/${encodeURIComponent(saved.id)}`); // tidak mencetuskan hashchange
+    lastHash = location.hash;
+  }
+  $('#sr-editor-sub').textContent = `Surat tersimpan · ${saved.rujukan}`;
+  await refreshPreview();
+  return saved;
+}
+
+async function onSimpanDraf() {
+  if (!state.tpl) return;
+  try {
+    const rec = await simpan();
+    toast(`Draf disimpan (${rec.rujukan}).`, 'ok');
+  } catch (e) {
+    console.error(e); toast(`Gagal menyimpan: ${e.message}`, 'error');
+  }
+}
+
+async function onJanaPdf() {
+  if (!state.tpl || !validate()) return;
+  const btn = $('#sr-btn-pdf');
+  btn.disabled = true; const label = btn.textContent; btn.textContent = 'Menjana…';
+  try {
+    const rec = await simpan({ status: 'dijana' });
+    const blocks = buildBlocks(state.tpl, rec.data, rec.bahasa, state.lh, rec.rujukan);
+    await janaPdfSurat(blocks, state.lh, { filename: namaFail(state.tpl, rec.data, rec.rujukan), title: rec.tajuk });
+    await save(STORE, { ...rec, pdfDijanaPada: new Date().toISOString() }).then((x) => { state.record = x; });
+    toast('PDF dijana dan surat disimpan.', 'ok');
+  } catch (e) {
+    console.error(e); toast(`Gagal menjana PDF: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+/* ================================================================ paparan: tersimpan */
+
+async function renderTersimpan() {
+  showView('tersimpan');
+  const list = $('#sr-saved-list');
+  let recs = [];
+  try { recs = await getAll(STORE); } catch (e) { list.innerHTML = `<p class="sr-empty">Gagal membaca storan: ${esc(e.message)}</p>`; return; }
+  recs.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const q = $('#sr-search').value.trim().toLowerCase();
+  const shown = q ? recs.filter((r) => `${r.tajuk} ${r.rujukan} ${getTemplate(r.templat)?.nama}`.toLowerCase().includes(q)) : recs;
+  $('#sr-saved-count').textContent = recs.length ? `${recs.length} surat` : '';
+  if (!shown.length) {
+    list.innerHTML = `<p class="sr-empty">${recs.length ? 'Tiada padanan.' : 'Belum ada surat tersimpan. Pilih templat di tab <a href="#/">Surat Baharu</a> untuk mula.'}</p>`;
+    return;
+  }
+  list.innerHTML = shown.map((r) => {
+    const t = getTemplate(r.templat);
+    const tarikh = formatTarikh(String(r.updatedAt).slice(0, 10));
+    return `<li class="sr-saved">
+      <div class="sr-saved__icon" aria-hidden="true">${t?.ikon || '📄'}</div>
+      <div class="sr-saved__body">
+        <div class="sr-saved__title">${esc(r.tajuk || t?.nama || 'Surat')}</div>
+        <div class="sr-saved__meta">${esc(t?.nama || r.templat)} · ${esc(r.rujukan || '')} · ${r.bahasa === 'en' ? 'EN · ' : ''}dikemas kini ${esc(tarikh)}</div>
+        <span class="sr-status sr-status--${esc(r.status || 'draf')}">${r.status === 'dijana' ? 'PDF dijana' : 'Draf'}</span>
+      </div>
+      <div class="sr-saved__actions">
+        <a class="kp-btn kp-btn--ghost" href="#/edit/${encodeURIComponent(r.id)}/lihat">Lihat</a>
+        <a class="kp-btn kp-btn--ghost" href="#/edit/${encodeURIComponent(r.id)}">Edit</a>
+        <button type="button" class="kp-btn kp-btn--ghost" data-pdf="${esc(r.id)}">PDF</button>
+        <button type="button" class="kp-btn kp-btn--danger" data-del="${esc(r.id)}">Padam</button>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+async function janaSemula(id, btn) {
+  const rec = await get(STORE, id);
+  const tpl = rec && getTemplate(rec.templat);
+  if (!tpl) { toast('Surat/templat tidak dijumpai.', 'error'); return; }
+  btn.disabled = true;
+  try {
+    const lh = await getLetterhead();
+    const blocks = buildBlocks(tpl, rec.data, rec.bahasa, lh, rec.rujukan);
+    await janaPdfSurat(blocks, lh, { filename: namaFail(tpl, rec.data, rec.rujukan), title: rec.tajuk });
+    await save(STORE, { ...rec, status: 'dijana', pdfDijanaPada: new Date().toISOString() });
+    toast('PDF dijana.', 'ok');
+  } catch (e) {
+    console.error(e); toast(`Gagal menjana PDF: ${e.message}`, 'error');
+  } finally { btn.disabled = false; }
+}
+
+/* ================================================================ paparan: kepala surat */
+
+const LH_FIELDS = [
+  ['namaSyarikat', 'Nama organisasi / syarikat', 'text'],
+  ['noPendaftaran', 'No. pendaftaran (pilihan)', 'text'],
+  ['alamat', 'Alamat', 'textarea'],
+  ['telefon', 'Telefon', 'tel'],
+  ['emel', 'E-mel', 'email'],
+  ['laman', 'Laman web (pilihan)', 'text'],
+  ['namaPenandatangan', 'Nama penandatangan lalai', 'text'],
+  ['jawatanPenandatangan', 'Jawatan penandatangan lalai', 'text']
+];
+const IMG_LABEL = { logo: 'Logo', cop: 'Cop', tandatangan: 'Tandatangan' };
+
+async function renderKepalaSurat() {
+  showView('kepala-surat');
+  const lh = await getLetterhead();
+  $('#sr-lh-fields').innerHTML = LH_FIELDS.map(([k, label, type]) => `
+    <div class="sr-field"><label class="sr-field__label" for="sr-lh-${k}">${esc(label)}</label>
+    ${type === 'textarea'
+      ? `<textarea id="sr-lh-${k}" name="${k}" rows="3">${esc(lh[k])}</textarea>`
+      : `<input id="sr-lh-${k}" name="${k}" type="${type}" value="${esc(lh[k])}">`}</div>`).join('');
+  $('#sr-lh-images').innerHTML = IMAGE_FIELDS.map((f) => `
+    <div class="sr-img-slot">
+      <div class="sr-img-slot__label">${IMG_LABEL[f]}</div>
+      <div class="sr-img-slot__preview">${lh[f] ? `<img src="${esc(lh[f])}" alt="${IMG_LABEL[f]}">` : '<span>Tiada</span>'}</div>
+      <label class="kp-btn kp-btn--ghost">Muat naik<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-img="${f}" hidden></label>
+      ${lh[f] ? `<button type="button" class="kp-btn kp-btn--danger" data-img-remove="${f}">Buang</button>` : ''}
+    </div>`).join('');
+}
+
+/** Kecilkan imej besar sebelum simpan (PDF lebih kecil, IndexedDB lebih ringan). */
+async function kecilkanImej(dataUrl, max = 900) {
+  if (/^data:image\/svg/i.test(dataUrl)) return dataUrl;
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const isJpeg = /^data:image\/jpe?g/i.test(dataUrl);
+  if (s === 1 && (isJpeg || /^data:image\/png/i.test(dataUrl))) return dataUrl;
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return isJpeg ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png');
+}
+
+/* ================================================================ penghala */
+
+async function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [view, a] = h.split('/');
+  if (view === 'baru' && a) return openEditor({ tplId: a });
+  if (view === 'edit' && a) return openEditor({ recordId: decodeURIComponent(a) });
+  state.tpl = null;
+  if (view === 'tersimpan') return renderTersimpan();
+  if (view === 'kepala-surat') return renderKepalaSurat();
+  return renderPilih();
+}
+
+let lastHash = location.hash;
+function guardedRoute() {
+  if (state.dirty && state.tpl && !confirm('Perubahan belum disimpan. Tinggalkan halaman ini?')) {
+    history.replaceState(null, '', lastHash || '#/');
+    return;
+  }
+  state.dirty = false;
+  lastHash = location.hash;
+  route().catch((e) => { console.error(e); toast(e.message, 'error'); });
+}
+
+/* ================================================================ init */
+
+function bind() {
+  const form = $('#sr-form');
+  form.addEventListener('input', onFormChange);
+  form.addEventListener('change', onFormChange);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add]');
+    const rm = e.target.closest('[data-remove]');
+    if (!add && !rm) return;
+    const name = (add || rm).dataset.add || (add || rm).dataset.remove;
+    const f = state.fields.find((x) => x.name === name);
+    const data = readForm(form, state.fields);
+    if (add) data[name] = [...(data[name] || []), {}];
+    else data[name] = data[name].filter((_, i) => i !== Number(rm.dataset.index));
+    state.data = data; state.dirty = true;
+    const ol = form.querySelector(`[data-repeat="${CSS.escape(name)}"]`);
+    ol.innerHTML = data[name].map((r, i) => repeatRowHtml(f, r, i)).join('');
+    if (add) ol.lastElementChild?.querySelector('input,textarea')?.focus();
+    refreshPreview();
+  });
+
+  $('#sr-btn-draf').addEventListener('click', onSimpanDraf);
+  $('#sr-btn-pdf').addEventListener('click', onJanaPdf);
+  for (const b of $$('.sr-seg button')) b.addEventListener('click', () => setPane(b.dataset.pane));
+  addEventListener('resize', debounce(fitPreview, 100));
+
+  $('#sr-search').addEventListener('input', debounce(renderTersimpan, 200));
+  $('#sr-saved-list').addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    const pdf = e.target.closest('[data-pdf]');
+    if (del) {
+      if (!confirm('Padam surat ini? Tindakan ini tidak boleh dibatalkan.')) return;
+      await remove(STORE, del.dataset.del);
+      toast('Surat dipadam.');
+      renderTersimpan();
+    } else if (pdf) {
+      janaSemula(pdf.dataset.pdf, pdf);
+    }
+  });
+
+  $('#sr-lh-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fields = {};
+    for (const [k] of LH_FIELDS) fields[k] = String(fd.get(k) ?? '').trim();
+    await saveLetterhead(fields);
+    toast('Kepala surat disimpan.', 'ok');
+  });
+  $('#sr-lh-images').addEventListener('change', async (e) => {
+    const input = e.target.closest('[data-img]');
+    if (!input?.files?.[0]) return;
+    try {
+      const data = await kecilkanImej(await fileToBase64(input.files[0]));
+      await setImage(input.dataset.img, data);
+      toast(`${IMG_LABEL[input.dataset.img]} disimpan.`, 'ok');
+      renderKepalaSurat();
+    } catch (err) { toast(`Gagal: ${err.message}`, 'error'); }
+  });
+  $('#sr-lh-images').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-img-remove]');
+    if (!b) return;
+    await removeImage(b.dataset.imgRemove);
+    renderKepalaSurat();
+  });
+
+  addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('hashchange', guardedRoute);
+}
+
+bind();
+route().catch((e) => { console.error(e); toast(e.message, 'error'); });
+// Pramuat pdfmake di latar bila talian lapang, supaya "Jana PDF" pantas dan cache offline terisi.
+setTimeout(() => {
+  loadPdfMake().catch(() => {});
+  for (const url of Object.values(FONTS.Arimo)) fetch(url).catch(() => {});
+}, 2000);

@@ -9,6 +9,8 @@
   <link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
   <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="app.js">
 </head>
 <body>
   <header class="kp-header">
@@ -18,19 +20,79 @@
     </div>
   </header>
 
-  <main class="kp-main">
-    <!-- Modul surat-rasmi: kandungan akan dibina dalam sesi berasingan. Rujuk PROJECT.md. -->
-    <section class="kp-placeholder">
-      <div class="kp-placeholder__icon" aria-hidden="true">✉️</div>
-      <h2>Surat Rasmi</h2>
-      <p>Jana surat rasmi lengkap dengan kepala surat, cop dan tandatangan.</p>
-      <p><span class="kp-badge">Coming soon</span></p>
-      <p><a class="kp-btn" href="../../index.html">Kembali ke menu</a></p>
+  <nav class="sr-tabs" aria-label="Navigasi surat rasmi">
+    <a href="#/" data-tab="pilih">Surat Baharu</a>
+    <a href="#/tersimpan" data-tab="tersimpan">Tersimpan</a>
+    <a href="#/kepala-surat" data-tab="kepala-surat">Kepala Surat</a>
+  </nav>
+
+  <main class="kp-main sr-main">
+    <!-- 1. Pilih templat -->
+    <section class="sr-view" data-view="pilih">
+      <p class="kp-main__intro">Pilih jenis surat:</p>
+      <ul class="kp-grid sr-tpl-grid" id="sr-template-grid"></ul>
+    </section>
+
+    <!-- 2–5. Borang + pratonton + tindakan -->
+    <section class="sr-view" data-view="editor" hidden>
+      <div class="sr-editor__head">
+        <a class="sr-back" href="#/">&larr; Templat</a>
+        <div>
+          <h2 class="sr-editor__title" id="sr-editor-title"></h2>
+          <p class="sr-editor__sub" id="sr-editor-sub"></p>
+        </div>
+      </div>
+      <p class="sr-warning" id="sr-lh-warning" hidden>
+        Kepala surat belum ditetapkan. <a href="#/kepala-surat">Tetapkan nama, alamat, logo &amp; tandatangan</a>.
+      </p>
+      <div class="sr-seg" role="group" aria-label="Paparan">
+        <button type="button" data-pane="form" aria-pressed="true">✏️ Borang</button>
+        <button type="button" data-pane="preview" aria-pressed="false">👁️ Pratonton</button>
+      </div>
+      <div class="sr-editor" id="sr-editor" data-pane="form">
+        <form class="sr-form" id="sr-form" novalidate autocomplete="off"></form>
+        <div class="sr-preview">
+          <p class="sr-preview__note" id="sr-ruj-note"></p>
+          <div class="sr-page-wrap" id="sr-page-wrap"><div class="sr-page" id="sr-page"></div></div>
+          <p class="sr-preview__note">Pratonton anggaran — PDF dibahagikan ke halaman A4 secara automatik.</p>
+        </div>
+      </div>
+      <div class="sr-actions">
+        <button type="button" class="kp-btn kp-btn--secondary" id="sr-btn-draf">💾 Simpan draf</button>
+        <button type="button" class="kp-btn" id="sr-btn-pdf">📄 Jana PDF</button>
+      </div>
+    </section>
+
+    <!-- 6. Surat tersimpan -->
+    <section class="sr-view" data-view="tersimpan" hidden>
+      <div class="sr-list-head">
+        <h2>Surat Tersimpan <small id="sr-saved-count"></small></h2>
+        <input type="search" id="sr-search" placeholder="Cari tajuk / rujukan…" aria-label="Cari surat">
+      </div>
+      <ul class="sr-saved-list" id="sr-saved-list"></ul>
+    </section>
+
+    <!-- Tetapan kepala surat (guna shared/letterhead.js) -->
+    <section class="sr-view" data-view="kepala-surat" hidden>
+      <h2>Kepala Surat</h2>
+      <p class="kp-main__intro">Maklumat ini dicetak di bahagian atas setiap surat dan dikongsi dengan modul lain (invois, sijil).</p>
+      <form id="sr-lh-form" class="sr-form sr-form--lh">
+        <fieldset class="sr-fieldset"><legend>Maklumat organisasi</legend><div id="sr-lh-fields"></div>
+          <button type="submit" class="kp-btn">Simpan kepala surat</button>
+        </fieldset>
+      </form>
+      <fieldset class="sr-fieldset"><legend>Imej</legend>
+        <div class="sr-img-grid" id="sr-lh-images"></div>
+        <small class="sr-field__help">Guna PNG berlatar telus untuk tandatangan &amp; cop. Imej besar dikecilkan secara automatik.</small>
+      </fieldset>
     </section>
   </main>
 
-  <footer class="kp-footer">&copy; Mawar Ikhlas Digital</footer>
+  <div class="sr-toast" id="sr-toast" role="status" aria-live="polite" hidden></div>
 
+  <footer class="kp-footer">&copy; Mawar Ikhlas Digital · Data disimpan dalam peranti anda sahaja</footer>
+
+  <script type="module" src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../service-worker.js', { scope: '../../' }).catch(function () {});
   </script>
