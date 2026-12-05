@@ -7,7 +7,7 @@
  * hash kandungan fail — bila mana-mana fail berubah, versi berubah dan pengguna dapat kemas kini.
  */
 // PRECACHE:START
-const CACHE_VERSION = 'f6b8fdfd15d8';
+const CACHE_VERSION = '5e0db638e412';
 const SHELL = [
   './',
   './icons/apple-touch-icon.png',
@@ -74,7 +74,13 @@ const SHELL = [
   './tools/surat-rasmi/vendor/fonts/Arimo-Italic.ttf',
   './tools/surat-rasmi/vendor/fonts/Arimo-Regular.ttf',
   './tools/surat-rasmi/vendor/pdfmake.min.js',
-  './tools/ubat-pdf/index.html'
+  './tools/ubat-pdf/app.js',
+  './tools/ubat-pdf/index.html',
+  './tools/ubat-pdf/lib/diagnosis.js',
+  './tools/ubat-pdf/lib/periksa.js',
+  './tools/ubat-pdf/lib/render.js',
+  './tools/ubat-pdf/lib/struktur.js',
+  './tools/ubat-pdf/style.css'
 ];
 // PRECACHE:END
 
