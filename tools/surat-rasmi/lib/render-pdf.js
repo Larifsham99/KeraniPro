@@ -7,7 +7,7 @@
  * pdfmake dimuat secara malas (lazy) dari vendor/pdfmake.min.js — berfungsi offline.
  */
 import { parseInline, lines } from './format.js';
-import { MARGIN, CONTENT_W, geometriKepala, geometriTtd, sediakanImej } from './susun-atur.js';
+import { marginPt, contentW, geometriKepala, geometriTtd, sediakanImej } from './susun-atur.js';
 
 const BASE = new URL('../vendor/', import.meta.url).href;
 
@@ -93,10 +93,14 @@ function letterhead(lh, imgs) {
   const g = geometriKepala(lh);
   const content = [];
   let background = null;
+  if (g.latar) {
+    const n = imgs.get(g.latar.url);
+    if (n) background = { node: imgNode(n, g.latar.w, g.latar.h, { absolutePosition: { x: 0, y: 0 } }), semua: g.latar.semua };
+  }
   if (g.banner) {
     const b = g.banner; const n = imgs.get(b.url);
     if (n && b.penuh) {
-      background = imgNode(n, b.w, b.h, { absolutePosition: { x: b.left + b.x, y: b.y } });
+      background = { node: imgNode(n, b.w, b.h, { absolutePosition: { x: b.left + b.x, y: b.y } }), semua: false };
       if (b.ruang) content.push({ text: '', margin: [0, b.ruang, 0, 0] });
     } else if (n) {
       content.push(imgNode(n, b.w, b.h, { margin: [b.left, 0, 0, 8], ...rel(b.x, b.y) }));
@@ -115,7 +119,7 @@ function letterhead(lh, imgs) {
   if (hubungi) text.push({ text: hubungi, fontSize: 8.5 });
   const L = g.logo; const logoNode = L && imgNode(imgs.get(L.url), L.w, L.h, rel(L.x, L.y));
   if (logoNode && L.jajar === 'tengah') {
-    content.push({ ...logoNode, margin: [(CONTENT_W - L.w) / 2, 0, 0, 4] });
+    content.push({ ...logoNode, margin: [(g.cw - L.w) / 2, 0, 0, 4] });
     content.push({ stack: text, alignment: 'center', lineHeight: 1.15 });
   } else if (logoNode && L.jajar === 'kanan') {
     content.push({ columns: [
@@ -130,7 +134,7 @@ function letterhead(lh, imgs) {
   } else {
     content.push({ stack: text, lineHeight: 1.15 });
   }
-  content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1.2 }], margin: [0, 6, 0, 12] });
+  content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: g.cw, y2: 0, lineWidth: 1.2 }], margin: [0, 6, 0, 12] });
   return { content, background };
 }
 
@@ -187,7 +191,7 @@ function blockNode(b, imgs, lh) {
       return { columns: b.items.map((it) => ({ width: '*', ...signNode(it, imgs, lh) })), columnGap: 20, unbreakable: true };
     case 'cut':
       return { stack: [
-        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.7, dash: { length: 4, space: 3 } }] },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentW(lh), y2: 0, lineWidth: 0.7, dash: { length: 4, space: 3 } }] },
         { text: b.text || '', fontSize: 7.5, italics: true, alignment: 'center', color: '#666', margin: [0, 2, 0, 0] }
       ], margin: [0, 18, 0, 10] };
     case 'group':
@@ -221,14 +225,16 @@ export async function buildDocDefinition(blocks, lh, { title = 'Surat' } = {}) {
   const kepala = letterhead(lh, imgs);
   return {
     pageSize: 'A4',
-    pageMargins: MARGIN,
+    pageMargins: marginPt(lh),
     info: { title, creator: 'KeraniPro', producer: 'KeraniPro (pdfmake)' },
     defaultStyle: { font: 'Arimo', fontSize: 11, lineHeight: 1.2 },
     content: [
       ...kepala.content,
       ...blocks.filter(Boolean).map((b) => blockNode(b, imgs, lh)).filter(Boolean)
     ],
-    background: kepala.background ? (page) => (page === 1 ? kepala.background : null) : undefined,
+    background: kepala.background
+      ? (page) => (kepala.background.semua || page === 1 ? kepala.background.node : null)
+      : undefined,
     footer: (page, count) => (count > 1 ? { text: `${page} / ${count}`, alignment: 'center', fontSize: 8, color: '#666', margin: [0, 20, 0, 0] } : null)
   };
 }

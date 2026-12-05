@@ -109,10 +109,11 @@
 .sr-page {
   width: 595.28pt; min-height: 841.89pt; transform-origin: top left;
   background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, .15); border-radius: 2px;
-  padding: 40pt 57pt 50pt; overflow: hidden;
+  padding: 0; overflow: hidden;
 }
-.sr-doc { position: relative; font-family: "SR Arimo", Arial, sans-serif; font-size: 11pt; line-height: 1.2; color: #000; }
+.sr-doc { position: relative; isolation: isolate; min-height: 841.89pt; font-family: "SR Arimo", Arial, sans-serif; font-size: 11pt; line-height: 1.2; color: #000; }
 .sr-doc p { margin: 0; }
+.sr-doc__panduan { position: absolute; border: .75pt dashed rgba(0, 120, 255, .8); pointer-events: none; }
 .sr-doc__lh { display: flex; align-items: flex-start; border-bottom: 1.2pt solid #000; padding-bottom: 6pt; margin-bottom: 12pt; font-size: 8.5pt; line-height: 1.15; }
 .sr-doc__lh-text { flex: 1; min-width: 0; }
 .sr-doc__lh--kiri .sr-doc__logo + .sr-doc__lh-text { margin-left: 10pt; }
@@ -211,3 +212,4 @@
 }
 .sr-toast[data-kind="ok"] { background: #1e6b37; }
 .sr-toast[data-kind="error"] { background: #b42318; }
+.sr-img-card__ctrl [hidden] { display: none !important; }

@@ -9,6 +9,7 @@ Peraturan penting:
   `<script type="module" src="../../shared/pwa.js"></script>`.
 - JANGAN edit kad menu dalam `index.html` root atau senarai `SHELL`/`CACHE_VERSION` dalam `service-worker.js` —
   dijana oleh `node scripts/build.mjs`. Jalankan skrip itu sebelum commit.
-- Push ke branch sesi (`claude/**`) diterbitkan secara automatik oleh `.github/workflows/deploy.yml`
-  (gabung ke `claude/loving-gates-3o7ixx` → GitHub Pages). Ujian dalam `tools/<modul>/tests/*.test.mjs` mesti lulus.
+- Push ke branch sesi (`claude/**`) TIDAK diterbitkan. Buka pull request ke `claude/loving-gates-3o7ixx`;
+  `.github/workflows/deploy.yml` menyemak PR (ujian + build), dan hanya selepas PR di-merge app diterbitkan ke
+  GitHub Pages. Ujian dalam `tools/<modul>/tests/*.test.mjs` mesti lulus.
 - Dalam `PROJECT.md`, kemas kini hanya baris status modul anda dan bahagian modul anda sendiri (elak konflik).
