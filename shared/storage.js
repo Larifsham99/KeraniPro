@@ -20,7 +20,6 @@ export const STORES = [
   'surat-rasmi',
   'invois',
   'pdf-tools',
-  'ubat-pdf',
   'sijil',
   'tetapan'
 ];

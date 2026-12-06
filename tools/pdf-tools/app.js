@@ -25,8 +25,7 @@ let nombor = 0;
 function menu() {
   const senaraiSej = h('div', { class: 'pt-sejarah' });
   const el = h('div', {},
-    h('p', { class: 'kp-main__intro' }, 'Ubah suai fail PDF yang biasa (boleh dibuka). Semua pemprosesan berlaku dalam peranti anda — fail tidak dimuat naik ke mana-mana. ',
-      'Untuk PDF rosak/tidak boleh dibuka, guna ', h('a', { href: '../ubat-pdf/index.html' }, 'Ubat PDF'), '.'),
+    h('p', { class: 'kp-main__intro' }, 'Ubah suai fail PDF yang biasa (boleh dibuka). Semua pemprosesan berlaku dalam peranti anda — fail tidak dimuat naik ke mana-mana. '),
     h('ul', { class: 'kp-grid pt-menu' }, ALAT.map((a) => h('li', {},
       h('a', { class: 'kp-card', href: `#${a.id}` },
         h('span', { class: 'kp-card__icon', 'aria-hidden': 'true' }, a.ikon),

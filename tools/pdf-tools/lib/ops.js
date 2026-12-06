@@ -24,7 +24,7 @@ export async function muatPdf(bytes) {
   } catch (e) {
     const m = String(e?.message || e);
     if (/encrypt/i.test(m)) throw new Error('PDF ini dilindungi kata laluan/penyulitan. Buka kunci dahulu sebelum diubah suai.');
-    if (/header|parse|invalid|expected/i.test(m)) throw new Error('Fail ini tidak dapat dibaca sebagai PDF. Jika fail rosak, cuba modul "Ubat PDF".');
+    if (/header|parse|invalid|expected/i.test(m)) throw new Error('Fail ini tidak dapat dibaca sebagai PDF. Fail mungkin rosak.');
     throw new Error(`PDF tidak dapat dibuka: ${m}`);
   }
 }

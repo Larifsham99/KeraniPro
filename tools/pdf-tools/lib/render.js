@@ -28,7 +28,7 @@ export async function bukaDokumen(bytes) {
     return await tugas.promise;
   } catch (e) {
     if (e?.name === 'PasswordException') throw new Error('PDF ini dilindungi kata laluan. Buka kunci dahulu sebelum diubah suai.');
-    throw new Error('Fail ini tidak dapat dibaca sebagai PDF. Jika fail rosak, cuba modul "Ubat PDF".');
+    throw new Error('Fail ini tidak dapat dibaca sebagai PDF. Fail mungkin rosak.');
   }
 }
 
