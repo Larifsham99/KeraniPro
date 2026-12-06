@@ -43,7 +43,7 @@ Screen") dan dibuka tanpa internet.
 │   ├── surat-rasmi/      Modul surat rasmi (lihat "Modul: Surat Rasmi" di bawah)
 │   ├── invois/           index.html, app.js, kira.js, pdf.js, style.css, vendor/ (pdfmake), tests/
 │   ├── pdf-tools/        index.html (placeholder)
-│   ├── ubat-pdf/         index.html (placeholder)
+│   ├── ubat-pdf/         Modul Ubat PDF (lihat "Modul Ubat PDF" di bawah)
 │   └── sijil/            index.html (placeholder)
 ├── CLAUDE.md             Ringkasan peraturan untuk sesi Claude (rujuk fail ini)
 └── PROJECT.md            Fail ini
@@ -57,7 +57,7 @@ Screen") dan dibuka tanpa internet.
 | Surat Rasmi | `tools/surat-rasmi` | ✅ Siap |
 | Invois | `tools/invois` | ✅ Siap |
 | Alat PDF | `tools/pdf-tools` | ✅ Siap |
-| Ubat PDF | `tools/ubat-pdf` | ⏳ Belum dibina |
+| Ubat PDF | `tools/ubat-pdf` | ✅ Siap |
 | Sijil | `tools/sijil` | ⏳ Belum dibina |
 
 Kemas kini jadual ini setiap kali modul siap.
@@ -166,6 +166,29 @@ tools/pdf-tools/
 - **Mampat:** kod semula imej JPEG/Flate (8-bit RGB/Gray) melalui kanvas, ganti hanya jika lebih kecil; mod "rasterkan" render setiap halaman jadi JPEG.
 - **Storan:** store `pdf-tools` hanya simpan rekod sejarah (`jenis: 'sejarah'`, metadata — maks 30), **bukan** kandungan fail.
 - Tambah sub-alat baharu: cipta `views/<id>.js` + daftar dalam `ALAT` (`app.js`).
+
+## Modul Ubat PDF (`tools/ubat-pdf`)
+
+Untuk PDF **bermasalah** (tak boleh dibuka di sesetengah peranti). Aliran: muat naik → diagnosis automatik →
+cadangan mod (pengguna boleh tukar) → proses dengan kemajuan → muat turun + banding saiz. Semua dalam pelayar.
+
+```
+tools/ubat-pdf/
+├── index.html, style.css (prefix up-), app.js   UI satu halaman (langkah 1–3 + kad hasil + sejarah)
+├── lib/periksa.js    Semakan bait tulen: jenis fail sebenar (ZIP/JPEG/HTML…), header %PDF, %%EOF, startxref sah, formatSaiz
+├── lib/diagnosis.js  Logik tulen: fakta → senarai isu BM mudah (teruk/amaran/info) + mod dibenar + cadangan; tetapan ratakan/mampat, had kanvas, anggaran saiz
+├── lib/struktur.js   pdf-lib: penyulitan, bil. halaman, fon tak dibenam (abai 14 fon standard), borang/XFA; baikiRingan() = tulis semula (xref klasik, tanpa object stream)
+├── lib/render.js     pdf.js (pelayar): buka + kata laluan, semak halaman, ratakan() halaman demi halaman → JPEG → PDF pdf-lib
+└── tests/            node --test tools/ubat-pdf/tests/*.test.mjs
+```
+
+- **Vendor:** guna semula pdf-lib & pdf.js dalam `tools/pdf-tools/vendor/` (tidak disalin — elak 2 MB precache berganda).
+  Jika Alat PDF menukar/memindah vendor, kemas kini import dalam `lib/struktur.js` & `lib/render.js`. jsPDF tidak digunakan — pdf-lib cukup.
+- **Kata laluan:** pdf.js membuka fail dengan kata laluan pengguna (tidak disimpan); hasil Ratakan tiada kata laluan.
+  Mod Ringan dimatikan untuk fail disulitkan (pdf-lib tak boleh nyahsulit).
+- **Mampat:** `tetapanRatakan('tiada'|'sederhana'|'maksimum')` = 150/120/96 dpi, JPEG 0.85/0.7/0.55. Anggaran saiz dari render halaman contoh (pertama/tengah/akhir).
+- **Hasil disemak** semula dengan pdf.js sebelum dipaparkan; kegagalan dilaporkan dengan jujur.
+- **Storan:** store `ubat-pdf` — sejarah sahaja (`jenis: 'sejarah'`, metadata, maks 30), bukan kandungan fail.
 
 ## Konvensyen kod
 
