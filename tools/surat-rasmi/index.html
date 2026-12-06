@@ -45,6 +45,7 @@
       <p class="sr-warning" id="sr-lh-warning" hidden>
         Kepala surat belum ditetapkan. <a href="#/kepala-surat">Tetapkan nama, alamat, logo &amp; tandatangan</a>.
       </p>
+      <p class="sr-ks-link"><a href="#/kepala-surat/kepala">⚙️ Laras letterhead, margin, halaman 2, tandatangan &amp; cop</a></p>
       <div class="sr-seg" role="group" aria-label="Paparan">
         <button type="button" data-pane="form" aria-pressed="true">✏️ Borang</button>
         <button type="button" data-pane="preview" aria-pressed="false">👁️ Pratonton</button>
@@ -76,21 +77,12 @@
     <section class="sr-view" data-view="kepala-surat" hidden>
       <h2>Kepala Surat</h2>
       <p class="kp-main__intro">Maklumat &amp; imej ini dicetak pada setiap surat dan dikongsi dengan modul lain (invois, sijil).
-        Kedudukan imej disimpan secara automatik; papar/sorok boleh juga diubah untuk setiap surat dalam borang.</p>
+        Pilih bahagian di bawah untuk dilaras — semua pelarasan disimpan secara automatik.</p>
+      <nav class="sr-ks-nav" id="sr-ks-nav" aria-label="Bahagian tetapan kepala surat"></nav>
       <div class="sr-ks">
-        <div class="sr-ks__ctrl">
-          <form id="sr-lh-form" class="sr-form sr-form--lh">
-            <fieldset class="sr-fieldset"><legend>Maklumat organisasi</legend><div id="sr-lh-fields"></div>
-              <button type="submit" class="kp-btn">Simpan maklumat</button>
-            </fieldset>
-          </form>
-          <fieldset class="sr-fieldset"><legend>Imej &amp; kedudukan</legend>
-            <div class="sr-img-cards" id="sr-lh-images"></div>
-            <small class="sr-field__help">Imej besar dikecilkan secara automatik. 1 pt ≈ 0.35 mm.</small>
-          </fieldset>
-        </div>
+        <div class="sr-ks__ctrl" id="sr-ks-sections"></div>
         <div class="sr-ks__preview">
-          <p class="sr-preview__note">Pratonton contoh surat</p>
+          <p class="sr-preview__note">Pratonton contoh (2 muka surat) — <strong>klik mana-mana bahagian</strong> untuk terus ke tetapannya.</p>
           <div class="sr-ks__scroll" id="sr-ks-scroll">
             <div class="sr-page-wrap" id="sr-ks-wrap"><div class="sr-page" id="sr-ks-page"></div></div>
           </div>

@@ -5,7 +5,7 @@
  * Kepala surat: shared/letterhead.js.
  */
 import { get, getAll, save, remove } from '../../shared/storage.js';
-import { getLetterhead, saveLetterhead, setImage, removeImage, fileToBase64, IMAGE_FIELDS } from '../../shared/letterhead.js';
+import { getLetterhead, saveLetterhead, setImage, removeImage, fileToBase64 } from '../../shared/letterhead.js';
 import { TEMPLATES, getTemplate } from './templates/index.js';
 import { BAHASA_LABEL } from './lib/compose.js';
 import { todayISO, tahunDari, esc, safeFilename, formatTarikh } from './lib/format.js';
@@ -13,7 +13,7 @@ import { defaultsFor, swapLangDefaults, renderFields, readForm, applyVisibility,
 import { renderHtml } from './lib/render-html.js';
 import { janaPdfSurat, loadPdfMake, FONTS } from './lib/render-pdf.js';
 import { intipRujukan, ambilRujukan, bersihKod } from './lib/rujukan.js';
-import { getSusunAtur, lhUntukSurat, sediakanImej, SUSUN_LALAI, HAD } from './lib/susun-atur.js';
+import { getSusunAtur, lhUntukSurat, sediakanImej, halaman2, SUSUN_LALAI, HAD, PILIHAN_HALAMAN2 } from './lib/susun-atur.js';
 import kosong from './templates/kosong.js';
 
 const STORE = 'surat-rasmi';
@@ -81,15 +81,20 @@ function commonFields(tpl, lh, kodLalai) {
   // Papar/sorok imej untuk surat ini. Lalai ikut tetapan "Papar secara lalai" di tab Kepala Surat.
   const s = getSusunAtur(lh);
   const tiada = (n) => `Tiada ${n} disimpan — muat naik di tab Kepala Surat.`;
+  const SEK = 'Imej & muka surat';
+  const h2 = PILIHAN_HALAMAN2.find(([v]) => v === halaman2(lh).letterhead)?.[1] || '';
   const imej = [
-    { section: 'Imej', name: 'sertaGambarKepala', label: 'Papar gambar kepala surat', type: 'checkbox', default: s.kepala.papar,
+    { section: SEK, name: 'sertaGambarKepala', label: 'Papar gambar kepala surat', type: 'checkbox', default: s.kepala.papar,
       help: lh.gambarKepala ? '' : tiada('gambar kepala surat') },
-    { section: 'Imej', name: 'sertaLogo', label: 'Papar logo', type: 'checkbox', default: s.logo.papar,
+    { section: SEK, name: 'sertaLogo', label: 'Papar logo', type: 'checkbox', default: s.logo.papar,
       help: lh.logo ? '' : tiada('logo') },
-    { section: 'Imej', name: 'sertaTandatangan', label: 'Papar tandatangan', type: 'checkbox', default: s.tandatangan.papar,
+    { section: SEK, name: 'sertaTandatangan', label: 'Papar tandatangan', type: 'checkbox', default: s.tandatangan.papar,
       help: lh.tandatangan ? '' : tiada('imej tandatangan') },
-    { section: 'Imej', name: 'sertaCop', label: 'Papar cop', type: 'checkbox', default: s.cop.papar,
-      help: lh.cop ? 'Kedudukan & saiz imej boleh dilaras di tab Kepala Surat.' : tiada('imej cop') }
+    { section: SEK, name: 'sertaCop', label: 'Papar cop', type: 'checkbox', default: s.cop.papar,
+      help: lh.cop ? 'Kedudukan & saiz imej boleh dilaras di tab Kepala Surat.' : tiada('imej cop') },
+    { section: SEK, name: 'letterheadHalaman2', label: 'Letterhead halaman 2 dan seterusnya', type: 'select', default: '',
+      options: [['', `Ikut tetapan Kepala Surat (${h2})`], ...PILIHAN_HALAMAN2],
+      help: 'Muka surat baharu: tulis --- pada baris sendiri dalam kotak teks perenggan. Surat panjang juga bersambung secara automatik.' }
   ];
   return { meta, ttd: [...imej, ...ttd] };
 }
@@ -342,8 +347,7 @@ const LH_FIELDS = [
   ['namaPenandatangan', 'Nama penandatangan lalai', 'text'],
   ['jawatanPenandatangan', 'Jawatan penandatangan lalai', 'text']
 ];
-const IMG_LABEL = { gambarKepala: 'Gambar kepala surat', logo: 'Logo', tandatangan: 'Tandatangan', cop: 'Cop' };
-const IMG_ORDER = ['gambarKepala', 'logo', 'tandatangan', 'cop'];
+const IMG_LABEL = { gambarKepala: 'Gambar kepala surat', gambarSambungan: 'Letterhead halaman 2+', logo: 'Logo', tandatangan: 'Tandatangan', cop: 'Cop' };
 const JAJAR = [['kiri', 'Kiri'], ['tengah', 'Tengah'], ['kanan', 'Kanan']];
 const XY = [
   ['x', 'range', 'Anjak mendatar (pt) — negatif ke kiri', HAD.x],
@@ -357,18 +361,17 @@ const isBanner = (v) => v.mod !== 'halaman';
 const KAWALAN = {
   gambarKepala: { kunci: 'kepala',
     help: 'Banner: gambar di bahagian atas surat. Letterhead A4 penuh: reka bentuk satu halaman A4 (cth. dari Canva, '
-      + '2480×3508px) — teks surat ditindih di atasnya, jadi laras "Margin surat" supaya teks tidak kena kepala/kaki letterhead.',
+      + '2480×3508px) — teks surat ditindih di atasnya, jadi laras "Margin halaman 1" supaya teks tidak kena kepala/kaki letterhead.',
     ctrl: [
       ['mod', 'select', 'Jenis gambar', [['banner', 'Banner di bahagian atas surat'], ['halaman', 'Letterhead A4 penuh (teks ditindih)']]],
       ['papar', 'checkbox', 'Papar secara lalai dalam surat'],
-      ['semuaHalaman', 'checkbox', 'Ulang pada setiap halaman (bukan halaman pertama sahaja)', null, (v) => !isBanner(v)],
       ['gantiTeks', 'checkbox', 'Sembunyikan teks kepala surat (nama, alamat, logo) bila gambar ini dipapar'],
       ['penuh', 'checkbox', 'Lebar penuh halaman (tepi ke tepi, dari bucu atas)', null, isBanner],
       ['lebar', 'range', 'Lebar (%)', HAD.lebar, isBanner],
       ['jajar', 'select', 'Jajaran', JAJAR, isBanner],
       ['x', 'range', XY[0][2], HAD.x, isBanner],
       ['y', 'range', XY[1][2], HAD.y, isBanner]] },
-  logo: { kunci: 'logo', help: 'Dipapar bersama teks kepala surat.',
+  logo: { kunci: 'logo', help: 'Dipapar bersama teks kepala surat (nama & alamat). Tidak dipapar jika gambar kepala surat menggantikan teks.',
     ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizLogo],
       ['jajar', 'select', 'Kedudukan logo', JAJAR], ...XY] },
   tandatangan: { kunci: 'tandatangan', help: 'Guna PNG berlatar telus.',
@@ -377,13 +380,28 @@ const KAWALAN = {
     ctrl: [['papar', 'checkbox', 'Papar secara lalai dalam surat'], ['saiz', 'range', 'Saiz (pt)', HAD.saizCop], ...XY] }
 };
 const KAWALAN_MARGIN = [
-  ['atas', 'range', 'Atas (mm)', HAD.marginAtasBawah],
-  ['bawah', 'range', 'Bawah (mm)', HAD.marginAtasBawah],
-  ['kiri', 'range', 'Kiri (mm)', HAD.marginSisi],
-  ['kanan', 'range', 'Kanan (mm)', HAD.marginSisi]
+  ['atas', 'range', 'Atas (mm) — halaman 1', HAD.marginAtasBawah],
+  ['bawah', 'range', 'Bawah (mm) — semua halaman', HAD.marginAtasBawah],
+  ['kiri', 'range', 'Kiri (mm) — semua halaman', HAD.marginSisi],
+  ['kanan', 'range', 'Kanan (mm) — semua halaman', HAD.marginSisi]
+];
+const KAWALAN_HALAMAN2 = [
+  ['letterhead', 'select', 'Letterhead pada halaman 2 dan seterusnya', PILIHAN_HALAMAN2],
+  ['atas', 'range', 'Margin atas halaman 2+ (mm)', HAD.marginAtasBawah]
 ];
 
-const ks = { lh: null, susun: null };
+/** Bahagian tab Kepala Surat, ikut susunan paparan. `img` = medan imej (jika ada). */
+const BAHAGIAN = [
+  { id: 'maklumat', ikon: '🏢', tajuk: 'Maklumat organisasi', ringkas: 'Maklumat' },
+  { id: 'kepala', ikon: '🖼️', tajuk: 'Letterhead halaman 1', ringkas: 'Letterhead', img: 'gambarKepala' },
+  { id: 'halaman2', ikon: '📄', tajuk: 'Halaman 2 dan seterusnya', ringkas: 'Halaman 2+' },
+  { id: 'margin', ikon: '📏', tajuk: 'Margin surat', ringkas: 'Margin' },
+  { id: 'logo', ikon: '🔰', tajuk: 'Logo', ringkas: 'Logo', img: 'logo' },
+  { id: 'tandatangan', ikon: '✍️', tajuk: 'Tandatangan', ringkas: 'Tandatangan', img: 'tandatangan' },
+  { id: 'cop', ikon: '🔵', tajuk: 'Cop', ringkas: 'Cop', img: 'cop' }
+];
+
+const ks = { lh: null, susun: null, buka: new Set(['maklumat']) };
 
 /** HTML satu kawalan susun atur (`kunci.name`). */
 function ctrlHtml(kunci, v, [name, type, label, opt, bila]) {
@@ -397,75 +415,165 @@ function ctrlHtml(kunci, v, [name, type, label, opt, bila]) {
     <input type="range" ${attr} min="${opt[0]}" max="${opt[1]}" step="1" value="${v[name]}"></div>`;
 }
 
-function kawalanHtml(f, lh) {
-  const k = KAWALAN[f]; const v = ks.susun[k.kunci];
+/** Slot imej: pratonton kecil + butang muat naik/tukar/buang. */
+function slotImejHtml(f, lh, help) {
   const ada = Boolean(lh[f]);
-  return `<div class="sr-img-card" data-bahagian="${k.kunci}">
-    <div class="sr-img-card__head">
-      <div class="sr-img-slot__label">${IMG_LABEL[f]}</div>
-      <div class="sr-img-slot__preview">${ada ? `<img src="${esc(lh[f])}" alt="${IMG_LABEL[f]}">` : '<span>Tiada</span>'}</div>
+  return `<div class="sr-img-card__head">
+      <div class="sr-img-slot__preview">${ada ? `<img src="${esc(lh[f])}" alt="${IMG_LABEL[f]}">` : '<span>Tiada imej</span>'}</div>
       <div class="sr-img-card__btns">
         <label class="kp-btn kp-btn--ghost">${ada ? 'Tukar' : 'Muat naik'}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-img="${f}" hidden></label>
         ${ada ? `<button type="button" class="kp-btn kp-btn--danger" data-img-remove="${f}">Buang</button>` : ''}
       </div>
-      <small class="sr-field__help">${esc(k.help)}</small>
-    </div>
+      ${help ? `<small class="sr-field__help">${esc(help)}</small>` : ''}
+    </div>`;
+}
+
+function kawalanImejHtml(f, lh) {
+  const k = KAWALAN[f]; const v = ks.susun[k.kunci];
+  const ada = Boolean(lh[f]);
+  return `${slotImejHtml(f, lh, k.help)}
     <fieldset class="sr-img-card__ctrl"${ada ? '' : ' disabled'}>
       ${ada ? '' : '<small class="sr-field__help">Muat naik imej dahulu untuk melaras kedudukannya.</small>'}
       ${k.ctrl.map((c) => ctrlHtml(k.kunci, v, c)).join('')}
       <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="${k.kunci}">Set semula kedudukan</button>
-    </fieldset>
-  </div>`;
+    </fieldset>`;
 }
 
-function marginHtml() {
-  return `<div class="sr-img-card" data-bahagian="margin">
-    <div class="sr-img-slot__label">Margin surat</div>
-    <small class="sr-field__help">Jarak teks surat dari tepi kertas A4, untuk semua halaman. Garis biru putus-putus dalam
-      pratonton menunjukkan kawasan teks. Besarkan margin atas/bawah supaya teks tidak bertindih dengan kepala/kaki letterhead.</small>
-    <fieldset class="sr-img-card__ctrl">
-      ${KAWALAN_MARGIN.map((c) => ctrlHtml('margin', ks.susun.margin, c)).join('')}
-      <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="margin">Set semula margin</button>
-    </fieldset>
-  </div>`;
-}
-
-/** Render semua kad kawalan imej + margin dari keadaan semasa (ks). */
-function renderKawalan() {
-  const imej = IMG_ORDER.filter((f) => IMAGE_FIELDS.includes(f)).map((f) => kawalanHtml(f, ks.lh));
-  imej.splice(1, 0, marginHtml()); // margin selepas gambar kepala surat
-  $('#sr-lh-images').innerHTML = imej.join('');
-}
-
-async function renderKepalaSurat() {
-  showView('kepala-surat');
-  const lh = await getLetterhead();
-  ks.lh = lh; ks.susun = getSusunAtur(lh);
-  $('#sr-lh-fields').innerHTML = LH_FIELDS.map(([k, label, type]) => `
+function maklumatHtml(lh) {
+  return `<form id="sr-lh-form" class="sr-form sr-form--lh">
+    ${LH_FIELDS.map(([k, label, type]) => `
     <div class="sr-field"><label class="sr-field__label" for="sr-lh-${k}">${esc(label)}</label>
     ${type === 'textarea'
       ? `<textarea id="sr-lh-${k}" name="${k}" rows="3">${esc(lh[k])}</textarea>`
-      : `<input id="sr-lh-${k}" name="${k}" type="${type}" value="${esc(lh[k])}">`}</div>`).join('');
-  renderKawalan();
+      : `<input id="sr-lh-${k}" name="${k}" type="${type}" value="${esc(lh[k])}">`}</div>`).join('')}
+    <button type="submit" class="kp-btn">Simpan maklumat</button>
+  </form>`;
+}
+
+function marginHtml() {
+  return `<small class="sr-field__help">Jarak teks surat dari tepi kertas A4. Garis biru putus-putus dalam pratonton menunjukkan
+      kawasan teks. Besarkan margin atas/bawah supaya teks tidak bertindih dengan kepala/kaki letterhead.
+      Margin atas halaman 2+ dilaras di bahagian "Halaman 2 dan seterusnya".</small>
+    <fieldset class="sr-img-card__ctrl">
+      ${KAWALAN_MARGIN.map((c) => ctrlHtml('margin', ks.susun.margin, c)).join('')}
+      <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="margin">Set semula margin</button>
+    </fieldset>`;
+}
+
+function halaman2Html(lh) {
+  const h = halaman2({ ...lh, susunAtur: ks.susun });
+  const v = { letterhead: h.letterhead, atas: h.atas };
+  const amaran = h.letterhead === 'sama' && !lh.gambarKepala ? 'Tiada gambar kepala surat untuk diulang — muat naik di bahagian "Letterhead halaman 1".'
+    : h.letterhead === 'sama' && ks.susun.kepala.mod !== 'halaman' && !ks.susun.kepala.penuh
+      ? 'Banner biasa hanya dicetak pada halaman 1. Untuk ulang pada halaman 2+, guna "Letterhead A4 penuh" atau "Lebar penuh halaman", atau pilih "Letterhead lain".'
+      : h.letterhead === 'lain' && !lh.gambarSambungan ? 'Muat naik gambar letterhead sambungan di bawah.' : '';
+  return `<small class="sr-field__help">Surat yang panjang (atau ada baris <code>---</code> dalam kotak teks) bersambung ke muka surat baharu.
+      Pilih sama ada halaman itu ada letterhead, guna letterhead lain (cth. versi ringkas tanpa alamat), atau kosong.
+      Boleh ditukar juga untuk setiap surat dalam borang (bahagian "Imej &amp; muka surat").</small>
+    <fieldset class="sr-img-card__ctrl">
+      ${ctrlHtml('halaman2', v, KAWALAN_HALAMAN2[0])}
+      ${amaran ? `<p class="sr-ks-amaran">${esc(amaran)}</p>` : ''}
+      ${h.letterhead === 'lain' ? `<div class="sr-img-card">${slotImejHtml('gambarSambungan', lh,
+        'Gambar A4 penuh (potret) untuk halaman 2 dan seterusnya. Margin atas dikesan automatik bila dimuat naik.')}</div>` : ''}
+      ${ctrlHtml('halaman2', v, KAWALAN_HALAMAN2[1])}
+      <button type="button" class="kp-btn kp-btn--ghost" data-susun-reset="halaman2">Set semula halaman 2+</button>
+    </fieldset>`;
+}
+
+/** Status ringkas setiap bahagian (dipapar di tajuk bahagian) — nampak tetapan semasa tanpa membuka. */
+function statusBahagian(id, lh) {
+  const s = ks.susun;
+  const imej = (f, k) => (!lh[f] ? 'Tiada imej' : s[k].papar ? 'Dipapar' : 'Disorok (lalai)');
+  switch (id) {
+    case 'maklumat': return lh.namaSyarikat || 'Belum diisi';
+    case 'kepala': return !lh.gambarKepala ? 'Tiada gambar — teks sahaja'
+      : `${s.kepala.mod === 'halaman' ? 'A4 penuh' : 'Banner'}${s.kepala.papar ? '' : ' · disorok'}`;
+    case 'halaman2': {
+      const h = halaman2({ ...lh, susunAtur: s });
+      return `${{ sama: 'Sama', lain: 'Letterhead lain', tiada: 'Tiada letterhead' }[h.letterhead]} · atas ${h.atas} mm`;
+    }
+    case 'margin': { const m = s.margin; return `${m.atas} / ${m.bawah} / ${m.kiri} / ${m.kanan} mm`; }
+    case 'logo': return imej('logo', 'logo');
+    case 'tandatangan': return imej('tandatangan', 'tandatangan');
+    case 'cop': return imej('cop', 'cop');
+    default: return '';
+  }
+}
+
+function isiBahagian(id, lh) {
+  if (id === 'maklumat') return maklumatHtml(lh);
+  if (id === 'margin') return marginHtml();
+  if (id === 'halaman2') return halaman2Html(lh);
+  return kawalanImejHtml(BAHAGIAN.find((b) => b.id === id).img, lh);
+}
+
+/** Render semua bahagian (kekalkan bahagian yang sedang dibuka & fokus). */
+function renderBahagian() {
+  const fokus = document.activeElement?.id;
+  const lh = lhSemasaKS();
+  $('#sr-ks-sections').innerHTML = BAHAGIAN.map((b) => `
+    <details class="sr-ks-sec" id="sr-ks-sec-${b.id}" data-bahagian="${b.id}"${ks.buka.has(b.id) ? ' open' : ''}>
+      <summary><span class="sr-ks-sec__ikon" aria-hidden="true">${b.ikon}</span><span class="sr-ks-sec__tajuk">${esc(b.tajuk)}</span>
+        <span class="sr-ks-sec__status" data-status="${b.id}">${esc(statusBahagian(b.id, lh))}</span></summary>
+      <div class="sr-ks-sec__body">${isiBahagian(b.id, lh)}</div>
+    </details>`).join('');
+  $('#sr-ks-nav').innerHTML = BAHAGIAN.map((b) =>
+    `<button type="button" class="sr-ks-chip" data-ke="${b.id}"><span aria-hidden="true">${b.ikon}</span> ${esc(b.ringkas)}</button>`).join('');
+  if (fokus) document.getElementById(fokus)?.focus();
+}
+
+function kemasStatus() {
+  const lh = lhSemasaKS();
+  for (const el of $$('[data-status]')) el.textContent = statusBahagian(el.dataset.status, lh);
+}
+
+/** Buka satu bahagian dan skrol kepadanya. */
+function keBahagian(id, { skrol = true } = {}) {
+  const el = $(`#sr-ks-sec-${CSS.escape(id)}`);
+  if (!el) return;
+  ks.buka.add(id);
+  el.open = true;
+  el.classList.remove('sr-ks-sec--sorot'); void el.offsetWidth; el.classList.add('sr-ks-sec--sorot');
+  if (skrol) {
+    const navH = ($('#sr-ks-nav')?.offsetHeight || 0) + ($('.sr-tabs')?.offsetHeight || 0);
+    // Telefon: pratonton melekat di atas — tolak tingginya juga.
+    const pv = $('.sr-ks__preview');
+    const pvH = getComputedStyle(pv).order === '-1' ? pv.offsetHeight : 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - navH - pvH - 8, behavior: 'smooth' });
+  }
+  for (const c of $$('.sr-ks-chip')) c.setAttribute('aria-current', String(c.dataset.ke === id));
+}
+
+async function renderKepalaSurat(bahagian) {
+  showView('kepala-surat');
+  const lh = await getLetterhead();
+  ks.lh = lh; ks.susun = getSusunAtur(lh);
+  if (bahagian && BAHAGIAN.some((b) => b.id === bahagian)) ks.buka.add(bahagian);
+  renderBahagian();
   await refreshContohKS();
+  if (bahagian) keBahagian(bahagian);
 }
 
 /** Kepala surat semasa (nilai borang yang belum disimpan + susun atur semasa). */
 function lhSemasaKS() {
   const lh = { ...ks.lh, susunAtur: ks.susun };
   const form = $('#sr-lh-form');
-  for (const [k] of LH_FIELDS) if (form.elements[k]) lh[k] = form.elements[k].value;
+  if (form) for (const [k] of LH_FIELDS) if (form.elements[k]) lh[k] = form.elements[k].value;
   return lh;
 }
 
-/** Pratonton contoh surat dalam tab Kepala Surat. */
+/** Pratonton contoh surat (2 muka surat) dalam tab Kepala Surat. */
 async function refreshContohKS(fokus) {
   if (!ks.lh) return;
   const lh = lhSemasaKS();
   const data = {
     penerimaNama: 'Nama Penerima', penerimaAlamat: 'No. 1, Jalan Contoh\n43000 Kajang, Selangor', salam: 'Tuan/Puan,',
     tajuk: 'Contoh susun atur surat', bernombor: true, pembuka: true, tarikh: todayISO(),
-    isi: 'Ini ialah pratonton untuk melihat kedudukan gambar kepala surat, logo, tandatangan dan cop. Laraskan kawalan imej — perubahan disimpan secara automatik.',
+    isi: 'Ini ialah pratonton untuk melihat kedudukan letterhead, logo, margin, tandatangan dan cop. Klik mana-mana bahagian '
+      + 'pratonton untuk terus ke tetapannya — perubahan disimpan secara automatik.\n\n'
+      + 'Garis biru putus-putus menunjukkan kawasan teks (margin). Teks surat tidak akan melepasi garis ini.\n\n---\n\n'
+      + 'Ini muka surat kedua. Letterhead dan margin atas halaman ini dilaras di bahagian "Halaman 2 dan seterusnya". '
+      + 'Dalam surat sebenar, tulis --- pada baris sendiri untuk mula muka surat baharu.',
     ttdNama: lh.namaPenandatangan || 'Nama Penandatangan', ttdJawatan: lh.jawatanPenandatangan || 'Jawatan'
   };
   const surat = await sediaSurat(kosong, data, 'ms', lh, 'SR/' + new Date().getFullYear() + '/001');
@@ -477,11 +585,22 @@ async function refreshContohKS(fokus) {
   const box = $('#sr-ks-scroll');
   if (fokus === 'bawah') box.scrollTop = box.scrollHeight;
   else if (fokus === 'atas') box.scrollTop = 0;
+  else if (fokus === 'halaman2') box.scrollTop = ($('#sr-ks-page [data-halaman="2"]')?.offsetTop || 0) * scale;
 }
+
+const refreshContohKSSoon = debounce(() => refreshContohKS(), 250);
 
 const simpanSusunSoon = debounce(async () => {
   try { ks.lh = await saveLetterhead({ susunAtur: ks.susun }); } catch (e) { toast(`Gagal menyimpan: ${e.message}`, 'error'); }
 }, 400);
+
+const simpanMaklumatSoon = debounce(async () => {
+  const form = $('#sr-lh-form');
+  if (!form) return;
+  const fields = {};
+  for (const [k] of LH_FIELDS) fields[k] = String(form.elements[k]?.value ?? '').trim();
+  try { ks.lh = await saveLetterhead(fields); } catch (e) { toast(`Gagal menyimpan: ${e.message}`, 'error'); }
+}, 800);
 
 function onSusunInput(e) {
   const el = e.target.closest('[data-susun]');
@@ -491,10 +610,25 @@ function onSusunInput(e) {
   ks.susun = { ...ks.susun, [kunci]: { ...ks.susun[kunci], [name]: val } };
   const out = $(`[data-out="${el.dataset.susun}"]`);
   if (out) out.textContent = val;
-  if (name === 'mod') renderKawalan(); // tunjuk/sorok kawalan ikut jenis gambar
+  // Tukar jenis gambar / pilihan halaman 2 → kawalan lain dipapar/disorok.
+  if (name === 'mod' || kunci === 'halaman2' && name === 'letterhead') renderBahagian();
+  else kemasStatus();
   const bawah = kunci === 'tandatangan' || kunci === 'cop' || (kunci === 'margin' && name === 'bawah');
-  refreshContohKS(bawah ? 'bawah' : 'atas');
+  refreshContohKS(kunci === 'halaman2' ? 'halaman2' : bawah ? 'bawah' : 'atas');
   simpanSusunSoon();
+}
+
+/** Klik pada pratonton → buka bahagian tetapan yang berkaitan. */
+function onKlikPratonton(e) {
+  const tindan = document.elementsFromPoint(e.clientX, e.clientY);
+  const sasaran = tindan.find((el) => el.dataset?.ks);
+  let id = sasaran?.dataset.ks;
+  if (!id) {
+    const art = e.target.closest('.sr-doc');
+    if (!art) return;
+    id = art.dataset.halaman === '1' ? 'margin' : 'halaman2';
+  }
+  keBahagian(id);
 }
 
 /** 'halaman' jika imej berbentuk halaman (potret, nisbah hampir A4), selain itu 'banner'. */
@@ -564,7 +698,7 @@ async function route() {
   if (view === 'edit' && a) return openEditor({ recordId: decodeURIComponent(a) });
   state.tpl = null;
   if (view === 'tersimpan') return renderTersimpan();
-  if (view === 'kepala-surat') return renderKepalaSurat();
+  if (view === 'kepala-surat') return renderKepalaSurat(a);
   return renderPilih();
 }
 
@@ -621,20 +755,27 @@ function bind() {
     }
   });
 
-  $('#sr-lh-form').addEventListener('submit', async (e) => {
+  const sek = $('#sr-ks-sections');
+  sek.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'sr-lh-form') return;
     e.preventDefault();
     const fd = new FormData(e.target);
     const fields = {};
     for (const [k] of LH_FIELDS) fields[k] = String(fd.get(k) ?? '').trim();
-    await saveLetterhead(fields);
-    toast('Kepala surat disimpan.', 'ok');
+    ks.lh = await saveLetterhead(fields);
+    toast('Maklumat kepala surat disimpan.', 'ok');
   });
-  $('#sr-lh-images').addEventListener('change', async (e) => {
+  sek.addEventListener('toggle', (e) => {
+    const d = e.target.closest?.('details[data-bahagian]');
+    if (d) d.open ? ks.buka.add(d.dataset.bahagian) : ks.buka.delete(d.dataset.bahagian);
+  }, true);
+  sek.addEventListener('change', async (e) => {
     const input = e.target.closest('[data-img]');
     if (!input?.files?.[0]) return;
     try {
       const f = input.dataset.img;
-      const data = await kecilkanImej(await fileToBase64(input.files[0]), f === 'gambarKepala' ? 2200 : 900);
+      const besar = f === 'gambarKepala' || f === 'gambarSambungan';
+      const data = await kecilkanImej(await fileToBase64(input.files[0]), besar ? 2200 : 900);
       await setImage(f, data);
       let mesej = `${IMG_LABEL[f]} disimpan.`;
       if (f === 'gambarKepala') {
@@ -650,12 +791,19 @@ function bind() {
             + `Margin atas ${ks.susun.margin.atas} mm, bawah ${ks.susun.margin.bawah} mm dilaras automatik (boleh ubah).`;
         }
         ks.lh = await saveLetterhead({ susunAtur: ks.susun });
+      } else if (f === 'gambarSambungan') {
+        const m = await kesanMarginLetterhead(data);
+        ks.susun = { ...ks.susun,
+          halaman2: { ...ks.susun.halaman2, letterhead: 'lain', atas: m.atas },
+          margin: { ...ks.susun.margin, bawah: Math.max(Number(ks.susun.margin.bawah) || 0, m.bawah) } };
+        ks.lh = await saveLetterhead({ susunAtur: ks.susun });
+        mesej = `Letterhead halaman 2+ disimpan. Margin atas halaman 2+ dilaras ke ${m.atas} mm (boleh ubah).`;
       }
       toast(mesej, 'ok');
-      renderKepalaSurat();
+      await renderKepalaSurat(f === 'gambarSambungan' ? 'halaman2' : undefined);
     } catch (err) { toast(`Gagal: ${err.message}`, 'error'); }
   });
-  $('#sr-lh-images').addEventListener('click', async (e) => {
+  sek.addEventListener('click', async (e) => {
     const reset = e.target.closest('[data-susun-reset]');
     if (reset) {
       const k = reset.dataset.susunReset;
@@ -663,17 +811,27 @@ function bind() {
         : 'papar' in SUSUN_LALAI[k] ? { papar: ks.susun[k].papar } : {};
       ks.susun = { ...ks.susun, [k]: { ...SUSUN_LALAI[k], ...kekal } };
       ks.lh = await saveLetterhead({ susunAtur: ks.susun });
-      await renderKepalaSurat();
+      renderBahagian();
+      await refreshContohKS(k === 'halaman2' ? 'halaman2' : undefined);
       return;
     }
     const b = e.target.closest('[data-img-remove]');
     if (!b) return;
     if (!confirm(`Buang ${IMG_LABEL[b.dataset.imgRemove].toLowerCase()}?`)) return;
     await removeImage(b.dataset.imgRemove);
-    renderKepalaSurat();
+    ks.lh = await getLetterhead();
+    renderBahagian();
+    await refreshContohKS();
   });
-  $('#sr-lh-images').addEventListener('input', onSusunInput);
-  $('#sr-lh-form').addEventListener('input', debounce(() => refreshContohKS(), 250));
+  sek.addEventListener('input', (e) => {
+    if (e.target.closest('[data-susun]')) return onSusunInput(e);
+    if (e.target.closest('#sr-lh-form')) { kemasStatus(); refreshContohKSSoon(); simpanMaklumatSoon(); }
+  });
+  $('#sr-ks-nav').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-ke]');
+    if (c) keBahagian(c.dataset.ke);
+  });
+  $('#sr-ks-page').addEventListener('click', onKlikPratonton);
   addEventListener('resize', debounce(() => { if (!$('[data-view="kepala-surat"]').hidden) refreshContohKS(); }, 150));
 
   addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
